@@ -1,6 +1,6 @@
+import { en as game } from '@game/client/src/i18n/en';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { en as game } from '@game/client/src/i18n/en';
 import { describe, expect, it } from 'vitest';
 import { builtFiles, readBuilt, tagText, textOf } from '../test/built';
 import { contentPages, sourceFolders } from '../test/fixtures/pages';
