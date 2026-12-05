@@ -17,8 +17,8 @@ import {
   originalWords,
   waysToPlay,
 } from '../test/fixtures/content';
-import { blessingRows, keeperRows, typeRows } from './content/rules';
 import { contentPages, sourceFolders } from '../test/fixtures/pages';
+import { blessingRows, keeperRows, typeRows } from './content/rules';
 import { t } from './i18n';
 
 const siteDir = join(import.meta.dirname, '..');
