@@ -55,7 +55,7 @@ describe('the structured data of the other pages', () => {
   it.each([
     ['en/play/index.html', []],
     ['en/rules/index.html', []],
-    ['en/faq/index.html', ['FAQPage']],
+    ['en/faq/index.html', []],
   ])('on %s is only %j', (page, types) => {
     const found = jsonLd(page).map(
       (item) => (item as { '@type': string })['@type'],

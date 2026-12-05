@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   differenceKeys,
-  interpretationKeys, originalWords
+  interpretationKeys,
+  originalWords,
 } from '../../test/fixtures/content';
 import { differences, interpretations } from './differences';
 import { faqItems } from './faq';
