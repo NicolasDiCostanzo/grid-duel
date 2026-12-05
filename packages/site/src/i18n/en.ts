@@ -13,13 +13,6 @@ export const site = {
     loading: 'Loading the game.',
     noscript: 'The game needs JavaScript. Turn it on to play.',
   },
-  play: {
-    title: 'Play against a bot',
-    description:
-      'Play a whole match against an easy, medium or hard bot in your browser.',
-    loading: 'Loading the game.',
-    noscript: 'The game needs JavaScript. Turn it on to play.',
-  },
   footer: {
     privacy: 'Privacy',
     nonAffiliation: 'Not affiliated with Massive Monster or Devolver Digital.',
