@@ -33,3 +33,19 @@ export const faqKeys = [
 ] as const;
 
 export const waysToPlay = ['bot', 'friends', 'stranger'] as const;
+
+export const differenceKeys = [
+  'noTricksterPlus',
+  'noBetting',
+  'noTie',
+] as const;
+
+export const interpretationKeys = [
+  'freshDecks',
+  'wrap',
+  'sequence',
+  'scout',
+  'falseKeeper',
+  'guardian',
+  'scoreFloor',
+] as const;

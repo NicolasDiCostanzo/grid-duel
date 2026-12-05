@@ -2,7 +2,22 @@ import { en as game } from '@game/client/src/i18n/en';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { builtFiles, readBuilt, tagText, textOf } from '../test/built';
+import {
+  builtFiles,
+  parse,
+  readBuilt,
+  tagText,
+  textOf,
+  visibleText,
+} from '../test/built';
+import {
+  differenceKeys,
+  faqKeys,
+  interpretationKeys,
+  originalWords,
+  waysToPlay,
+} from '../test/fixtures/content';
+import { blessingRows, keeperRows, typeRows } from './content/rules';
 import { contentPages, sourceFolders } from '../test/fixtures/pages';
 import { t } from './i18n';
 
@@ -17,8 +32,39 @@ const sourceFiles = (dir: string): string[] =>
 describe('the home page', () => {
   const html = readBuilt('en/index.html');
 
-  it('has the product name from the game translations as its only h1', () => {
-    expect(tagText(html, 'h1')).toEqual([game.product.name]);
+  it('has one h1, from the translations, with the product name in it', () => {
+    expect(tagText(html, 'h1')).toEqual([
+      t('home.title', { name: game.product.name }),
+    ]);
+  });
+
+  it('offers three ways to play, only the bot being available now', () => {
+    const items = [...parse(html).querySelectorAll('.ways > li')];
+    expect(items).toHaveLength(waysToPlay.length);
+    expect(items.map((item) => item.querySelector('h3')?.textContent)).toEqual(
+      waysToPlay.map((way) => t(`home.ways.${way}.title`)),
+    );
+    const status = items.map(
+      (item) => item.querySelector('.ways__status')?.textContent,
+    );
+    expect(status).toEqual([
+      t('home.status.now'),
+      t('home.status.soon'),
+      t('home.status.soon'),
+    ]);
+  });
+
+  it('has a play button that opens the game', () => {
+    const button = parse(html).querySelector('main a.button');
+    expect(button?.getAttribute('href')).toBe('/en/play/');
+    expect(button?.textContent?.trim()).toBe(t('home.cta'));
+  });
+
+  it('names the original game in one factual sentence, next to the non-affiliation line', () => {
+    const [note] = [...parse(html).querySelectorAll('[data-original]')];
+    expect(note?.textContent).toContain('Flockade');
+    expect(note?.textContent).toContain('Cult of the Lamb');
+    expect(note?.textContent).toContain(t('footer.nonAffiliation'));
   });
 
   it('says what the game is without running any JavaScript', () => {
@@ -42,6 +88,8 @@ describe.each(contentPages)('the shared layout of %s', (page) => {
     const [header] = html.match(/<header[\s\S]*?<\/header>/) ?? [''];
     expect(header).toContain('href="/en/"');
     expect(header).toContain('href="/en/play/"');
+    expect(header).toContain('href="/en/rules/"');
+    expect(header).toContain('href="/en/faq/"');
   });
 
   it('takes its design tokens from the game', () => {
@@ -78,6 +126,121 @@ describe('the game page', () => {
     expect(builtFiles().some((file) => /bot\.worker.*\.js$/.test(file))).toBe(
       true,
     );
+  });
+});
+
+describe('the rules page', () => {
+  const html = readBuilt('en/rules/index.html');
+  const document = parse(html);
+  const rows = (selector: string) =>
+    [...document.querySelectorAll(`${selector} tbody tr`)].map((row) =>
+      [...row.querySelectorAll('th, td')].map((cell) =>
+        cell.textContent?.trim(),
+      ),
+    );
+
+  it('has one h1', () => {
+    expect(tagText(html, 'h1')).toEqual([t('rules.title')]);
+  });
+
+  it('maps our types to the original types', () => {
+    expect(rows('table.types')).toEqual(
+      typeRows().map(({ ours, original }) => [ours, original]),
+    );
+  });
+
+  it('lists every blessing with its original and what it does', () => {
+    expect(rows('table.blessings')).toEqual(
+      blessingRows().map(({ ours, original, description }) => [
+        ours,
+        original,
+        description,
+      ]),
+    );
+  });
+
+  it('lists every Keeper with its original and what it does', () => {
+    expect(rows('table.keepers')).toEqual(
+      keeperRows().map(({ ours, original, description }) => [
+        ours,
+        original,
+        description,
+      ]),
+    );
+  });
+
+  it('lists the differences from the original and our other choices', () => {
+    const lists = [
+      ...document.querySelectorAll('ul.differences, ul.interpretations'),
+    ];
+    expect(lists.map((list) => list.querySelectorAll('li').length)).toEqual([
+      differenceKeys.length,
+      interpretationKeys.length,
+    ]);
+    const differences = lists[0]?.textContent ?? '';
+    expect(differences).toContain('Trickster+');
+    expect(differences.toLowerCase()).toContain('betting');
+  });
+});
+
+describe('the FAQ page', () => {
+  const html = readBuilt('en/faq/index.html');
+  const document = parse(html);
+  const data = JSON.parse(
+    document.querySelector('script[type="application/ld+json"]')?.textContent ??
+      '{}',
+  ) as {
+    '@context': string;
+    '@type': string;
+    mainEntity: {
+      '@type': string;
+      name: string;
+      acceptedAnswer: { '@type': string; text: string };
+    }[];
+  };
+
+  it('has one h1', () => {
+    expect(tagText(html, 'h1')).toEqual([t('faq.title')]);
+  });
+
+  it('describes its questions as FAQPage structured data', () => {
+    expect(data['@context']).toBe('https://schema.org');
+    expect(data['@type']).toBe('FAQPage');
+    expect(data.mainEntity).toHaveLength(faqKeys.length);
+    for (const question of data.mainEntity) {
+      expect(question['@type']).toBe('Question');
+      expect(question.acceptedAnswer['@type']).toBe('Answer');
+    }
+  });
+
+  it('matches the questions and answers a visitor can read', () => {
+    const shown = [...document.querySelectorAll('main h2')].map((heading) => [
+      heading.textContent?.trim(),
+      heading.nextElementSibling?.textContent?.trim(),
+    ]);
+    expect(shown).toEqual(
+      data.mainEntity.map(({ name, acceptedAnswer }) => [
+        name,
+        acceptedAnswer.text,
+      ]),
+    );
+    const values = { name: game.product.name };
+    expect(shown).toEqual(
+      faqKeys.map((key) => [
+        t(`faq.items.${key}.question`, values),
+        t(`faq.items.${key}.answer`, values),
+      ]),
+    );
+  });
+});
+
+describe.each(contentPages)('the original names on %s', (page) => {
+  it('appear only in the sentences marked as factual', () => {
+    const text = visibleText(readBuilt(page), ['[data-original]']);
+    for (const word of originalWords) {
+      const pattern = word.replace('+', '\\+');
+      expect(text).not.toMatch(new RegExp(`\\b${pattern}\\b`));
+    }
   });
 });
 

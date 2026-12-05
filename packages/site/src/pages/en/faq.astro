@@ -1,0 +1,31 @@
+---
+import { faqItems, faqJsonLd } from '../../content/faq';
+import Layout from '../../layouts/Layout.astro';
+import { t } from '../../i18n';
+
+const items = faqItems();
+---
+
+<Layout title={t('faq.title')} description={t('faq.description')}>
+  <script
+    slot="head"
+    type="application/ld+json"
+    set:html={JSON.stringify(faqJsonLd(items))}
+  />
+  <h1>{t('faq.title')}</h1>
+  {
+    items.map((item) =>
+      item.original ? (
+        <div data-original>
+          <h2>{item.question}</h2>
+          <p>{item.answer}</p>
+        </div>
+      ) : (
+        <>
+          <h2>{item.question}</h2>
+          <p>{item.answer}</p>
+        </>
+      ),
+    )
+  }
+</Layout>

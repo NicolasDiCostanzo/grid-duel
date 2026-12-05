@@ -1,9 +1,31 @@
 ---
+import { en as game } from '@game/client/src/i18n/en';
 import Layout from '../../layouts/Layout.astro';
 import { t } from '../../i18n';
+
+const values = { name: game.product.name };
+const ways = ['bot', 'friends', 'stranger'] as const;
 ---
 
-<Layout title={t('game.product.name')} description={t('home.lead')}>
-  <h1>{t('game.product.name')}</h1>
-  <p>{t('home.lead')}</p>
+<Layout title={t('home.title', values)} description={t('home.lead')}>
+  <h1>{t('home.title', values)}</h1>
+  <p class="lead">{t('home.lead')}</p>
+  <p><a class="button" href="/en/play/">{t('home.cta')}</a></p>
+  <h2>{t('home.ways.title')}</h2>
+  <ul class="ways">
+    {
+      ways.map((way, index) => (
+        <li>
+          <h3>{t(`home.ways.${way}.title`)}</h3>
+          <p>{t(`home.ways.${way}.text`)}</p>
+          <p class="ways__status">
+            {index === 0 ? t('home.status.now') : t('home.status.soon')}
+          </p>
+        </li>
+      ))
+    }
+  </ul>
+  <p data-original>
+    {t('home.inspired', values)}{' '}{t('footer.nonAffiliation')}
+  </p>
 </Layout>
