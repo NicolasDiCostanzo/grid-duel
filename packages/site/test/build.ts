@@ -13,7 +13,13 @@ export default function setup(): void {
   );
   execFileSync(process.execPath, [astroCli, 'build'], {
     cwd: join(import.meta.dirname, '..'),
-    env: { ...process.env, ASTRO_TELEMETRY_DISABLED: '1', SITE_URL: SITE },
+    env: {
+      ...process.env,
+      ASTRO_TELEMETRY_DISABLED: '1',
+      SITE_URL: SITE,
+      GOOGLE_SITE_VERIFICATION: '',
+      BING_SITE_VERIFICATION: '',
+    },
     stdio: 'pipe',
   });
 }

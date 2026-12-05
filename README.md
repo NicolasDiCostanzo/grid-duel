@@ -57,6 +57,33 @@ Not in this epic: labels that explain each effect, animations and sound (1.11), 
 - `SITE_URL` sets the site address used for canonical URLs, the sitemap, `robots.txt` and the Open Graph URLs (default `http://localhost:4321`; set it for the real address). Astro sends anonymous usage data unless `ASTRO_TELEMETRY_DISABLED=1` is set or `astro telemetry disable` was run; the test build sets it.
 - Deployment is not wired yet (epic 1.13): the site builds, and publishing it is part of that epic.
 
+## Search engine registration
+
+Registering the site in Google Search Console and Bing Webmaster Tools uses your own accounts, so a person does it; the site only has to carry the verification tag. **Not done yet:** it needs the deployed site (epic 1.13), which does not exist yet.
+
+| Tool                  | Property | Verified | Sitemap submitted | Date | Notes   |
+| --------------------- | -------- | -------- | ----------------- | ---- | ------- |
+| Google Search Console |          | no       | no                |      | pending |
+| Bing Webmaster Tools  |          | no       | no                |      | pending |
+
+Fill the table in when it is done: date and status, never a credential. The verification tokens are public tags, not secrets, but keep them out of the repository: they are build variables.
+
+**Before you start:** build the site with `SITE_URL` set to its real address, because canonical URLs, `sitemap.xml` and `robots.txt` use it. If that is still the default hosting address, say so in the table: buying a domain after the trademark search (PLAN section 10) means registering again, with a new property and a new `SITE_URL`.
+
+**Google** (checked in Google's help pages "Add a property", "Verify your site ownership" and "Sitemaps report"):
+
+1. In Search Console, add a property of type **URL prefix** with the exact address of the site, for example `https://example.pages.dev/`. A Domain property only verifies with a DNS record, which a default hosting address does not offer.
+2. Choose the **HTML tag** method and copy the value of `content="…"` from the tag Google shows.
+3. Set `GOOGLE_SITE_VERIFICATION` to that value in the build environment, rebuild and publish, then press **Verify**. Keep the variable: verification lasts only while the tag is on the page.
+4. Open the **Sitemaps** report, paste the full address `<SITE_URL>/sitemap.xml` into "Add a new sitemap" and press **Submit**.
+
+**Bing** (checked in Bing's help pages "Add and Verify site" and "Sitemaps", read in a browser):
+
+- Simplest once Google is done: in Bing Webmaster Tools **import the site from Google Search Console**. It is verified automatically and its sitemaps are imported.
+- Otherwise add the site by its address and choose **Meta tag authentication**. Bing shows the tag to copy; the site writes `<meta name="msvalidate.01" content="…">` from `BING_SITE_VERIFICATION` (the name `msvalidate.01` comes from Microsoft's WordPress guide, the help page itself only says to copy the displayed tag: if the console shows another name, tell us). Set the variable, rebuild, publish and press **Verify**.
+- Other methods Bing offers: a `BingSiteAuth.xml` file in the site root (`packages/site/public/`), a CNAME record, or automatic DNS verification with some providers.
+- Submit `<SITE_URL>/sitemap.xml` with the **Submit sitemaps** button of the Sitemaps page. `robots.txt` already has a `Sitemap:` line, which Bing also reads.
+
 ## Simulation and balance report
 
 `npm run simulate -- [options]` plays seeded games between the bot levels and writes `reports/balance-report.md` and `reports/balance-report.json` (the `reports/` folder is not committed; a baseline report is kept in `docs/reports/`). Run it before any rules or balance change ships. It exits with 1 if the ordering hard > medium > easy does not hold and with 2 on a usage error. The same seed gives the same report.

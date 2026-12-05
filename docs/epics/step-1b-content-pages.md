@@ -160,6 +160,17 @@ The site is registered in Google Search Console and Bing Webmaster Tools and its
 - The sitemap is submitted in both tools and the result noted in README.md (date, status, no credentials).
 - If the site still uses the default hosting address, say so: a domain bought after the trademark search (PLAN section 10) means registering again.
 
+### Rule decisions and measures
+- Prepared: `GOOGLE_SITE_VERIFICATION` and `BING_SITE_VERIFICATION` (build variables, empty by default) add the `google-site-verification` and `msvalidate.01` meta tags to every page; a value that is not letters, digits, `-` and `_` fails the build. Tests cover the validation, the default build and a build with both tokens.
+- Instructions for each console are in the README ("Search engine registration"), with a status table for the date and result.
+- Verified in the tools' own pages: Google's help (property types, verification methods, the exact HTML tag, where and what to paste for the sitemap) was read through a fetch tool. Bing's help pages only render in a browser, so they were read in headless Chrome: the four verification methods, the import from Google Search Console (verified automatically), the sitemap submission and the `robots.txt` line.
+- Not verified: the exact name of Bing's meta tag. The help page only says to copy the displayed tag; `msvalidate.01` comes from a search summary of Microsoft's WordPress guide.
+- **Not done, and only you can do it:** the registrations. They need the deployed site (epic 1.13, not done, and PLAN section 12 asks before the first production deployment) and your accounts. The "Done when" of this epic stays open until you confirm both.
+- If the site still uses the default hosting address, say so in the README table: a domain bought after the trademark search means registering again.
+
+### Delivered interface
+`verificationTags(env)` (`packages/site/src/content/verification.ts`); the layout reads it from `process.env` at build time.
+
 ### Done when
 Both registrations are confirmed by the user and noted in README.md. Roadmap step 1b is then complete.
 
