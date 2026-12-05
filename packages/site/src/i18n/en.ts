@@ -16,6 +16,10 @@ export const site = {
   footer: {
     nonAffiliation: 'Not affiliated with Massive Monster or Devolver Digital.',
   },
+  meta: {
+    ogImageAlt:
+      '{name}: a board of squares with a circle, a square, a triangle and a diamond.',
+  },
   rules: {
     title: 'Rules',
     description:
