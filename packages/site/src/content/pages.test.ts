@@ -4,7 +4,7 @@ import {
   differenceKeys,
   interpretationKeys,
 } from '../../test/fixtures/content';
-import { faqItems, faqJsonLd } from './faq';
+import { faqItems } from './faq';
 import { differences, interpretations } from './differences';
 
 describe('the differences from the original', () => {
@@ -43,13 +43,5 @@ describe('the FAQ', () => {
         .filter((item) => item.original)
         .map((item) => item.key),
     ).toEqual(['original']);
-  });
-
-  it('builds FAQPage structured data from the same items', () => {
-    const data = faqJsonLd(faqItems());
-    expect(data['@type']).toBe('FAQPage');
-    expect(data.mainEntity.map((question) => question.name)).toEqual(
-      faqItems().map((item) => item.question),
-    );
   });
 });

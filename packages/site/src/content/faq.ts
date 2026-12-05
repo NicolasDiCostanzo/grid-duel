@@ -31,23 +31,3 @@ export const faqItems = (): FaqItem[] =>
       original: key === NAMES_THE_ORIGINAL,
     };
   });
-
-export type FaqPage = {
-  '@context': 'https://schema.org';
-  '@type': 'FAQPage';
-  mainEntity: {
-    '@type': 'Question';
-    name: string;
-    acceptedAnswer: { '@type': 'Answer'; text: string };
-  }[];
-};
-
-export const faqJsonLd = (items: readonly FaqItem[]): FaqPage => ({
-  '@context': 'https://schema.org',
-  '@type': 'FAQPage',
-  mainEntity: items.map(({ question, answer }) => ({
-    '@type': 'Question',
-    name: question,
-    acceptedAnswer: { '@type': 'Answer', text: answer },
-  })),
-});

@@ -1,5 +1,5 @@
 ---
-import { faqItems, faqJsonLd } from '../../content/faq';
+import { faqItems } from '../../content/faq';
 import Layout from '../../layouts/Layout.astro';
 import { t } from '../../i18n';
 
@@ -7,11 +7,6 @@ const items = faqItems();
 ---
 
 <Layout title={t('faq.title')} description={t('faq.description')}>
-  <script
-    slot="head"
-    type="application/ld+json"
-    set:html={JSON.stringify(faqJsonLd(items))}
-  />
   <h1>{t('faq.title')}</h1>
   {
     items.map((item) =>

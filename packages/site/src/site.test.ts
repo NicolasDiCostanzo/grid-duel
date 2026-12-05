@@ -186,44 +186,16 @@ describe('the rules page', () => {
 describe('the FAQ page', () => {
   const html = readBuilt('en/faq/index.html');
   const document = parse(html);
-  const data = JSON.parse(
-    document.querySelector('script[type="application/ld+json"]')?.textContent ??
-      '{}',
-  ) as {
-    '@context': string;
-    '@type': string;
-    mainEntity: {
-      '@type': string;
-      name: string;
-      acceptedAnswer: { '@type': string; text: string };
-    }[];
-  };
 
   it('has one h1', () => {
     expect(tagText(html, 'h1')).toEqual([t('faq.title')]);
   });
 
-  it('describes its questions as FAQPage structured data', () => {
-    expect(data['@context']).toBe('https://schema.org');
-    expect(data['@type']).toBe('FAQPage');
-    expect(data.mainEntity).toHaveLength(faqKeys.length);
-    for (const question of data.mainEntity) {
-      expect(question['@type']).toBe('Question');
-      expect(question.acceptedAnswer['@type']).toBe('Answer');
-    }
-  });
-
-  it('matches the questions and answers a visitor can read', () => {
+  it('shows the questions and answers of the translation file', () => {
     const shown = [...document.querySelectorAll('main h2')].map((heading) => [
       heading.textContent?.trim(),
       heading.nextElementSibling?.textContent?.trim(),
     ]);
-    expect(shown).toEqual(
-      data.mainEntity.map(({ name, acceptedAnswer }) => [
-        name,
-        acceptedAnswer.text,
-      ]),
-    );
     const values = { name: game.product.name };
     expect(shown).toEqual(
       faqKeys.map((key) => [
