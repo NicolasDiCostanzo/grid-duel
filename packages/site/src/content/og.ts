@@ -20,19 +20,23 @@ const SHAPES = [
   ['shepherd', 'theirs'],
 ] as const;
 
-const lightTokens = (): string => {
+const tokenValue = (name: (typeof TOKENS)[number]): string => {
   const css =
     readFileSync(join(client, 'styles/tokens.css'), 'utf8').split(
       '@media',
     )[0] ?? '';
-  return TOKENS.map((name) => {
-    const value = css.match(new RegExp(`--${name}:\\s*(#[0-9a-f]+)`))?.[1];
-    if (value === undefined) {
-      throw new Error(`Token ${name} not found`);
-    }
-    return `--${name}:${value}`;
-  }).join(';');
+  const value = css.match(new RegExp(`--${name}:\\s*(#[0-9a-f]+)`))?.[1];
+  if (value === undefined) {
+    throw new Error(`Token ${name} not found`);
+  }
+  return value;
 };
+
+const lightTokens = (): string =>
+  TOKENS.map((name) => `--${name}:${tokenValue(name)}`).join(';');
+
+export const faviconSvg = (): string =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="30" cy="50" r="24" fill="${tokenValue('color-player')}"/><path d="M72 22 L98 50 L72 78 L46 50 Z" fill="${tokenValue('color-opponent')}"/></svg>\n`;
 
 const shape = (file: string, side: string): string =>
   readFileSync(join(client, `assets/svg/${file}.svg`), 'utf8')

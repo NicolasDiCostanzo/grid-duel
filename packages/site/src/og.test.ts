@@ -3,9 +3,10 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { en as game } from '@game/client/src/i18n/en';
 import { describe, expect, it } from 'vitest';
-import { builtFiles, distDir } from '../test/built';
+import { builtFiles, distDir, parse, readBuilt } from '../test/built';
+import { contentPages } from '../test/fixtures/pages';
 import { originalWords } from '../test/fixtures/content';
-import { ogHtml } from './content/og';
+import { faviconSvg, ogHtml } from './content/og';
 import { t } from './i18n';
 
 const siteDir = join(import.meta.dirname, '..');
@@ -74,5 +75,25 @@ describe('public/og.png', () => {
   it('is published at the root of the site', () => {
     expect(builtFiles()).toContain('og.png');
     expect(readFileSync(join(distDir, 'og.png')).equals(png)).toBe(true);
+  });
+});
+
+describe('public/favicon.svg', () => {
+  const file = readFileSync(join(siteDir, 'public/favicon.svg'), 'utf8');
+
+  it('is what the tokens give: a circle for one side and a diamond for the other', () => {
+    expect(file).toBe(faviconSvg());
+    expect(file).toContain('<circle');
+    expect(file).toContain('<path');
+    expect(file.length).toBeLessThan(1000);
+  });
+
+  it('is published and linked from every content page', () => {
+    expect(builtFiles()).toContain('favicon.svg');
+    for (const page of contentPages) {
+      const link = parse(readBuilt(page)).querySelector('link[rel="icon"]');
+      expect(link?.getAttribute('href')).toBe('/favicon.svg');
+      expect(link?.getAttribute('type')).toBe('image/svg+xml');
+    }
   });
 });
