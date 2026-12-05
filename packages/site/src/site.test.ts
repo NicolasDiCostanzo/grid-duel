@@ -84,6 +84,11 @@ describe.each(contentPages)('the shared layout of %s', (page) => {
     expect(footer).toContain(t('footer.nonAffiliation'));
   });
 
+  it('links to the privacy notice from its footer', () => {
+    const link = parse(html).querySelector('footer a[href="/en/privacy/"]');
+    expect(link?.textContent?.trim()).toBe(t('footer.privacy'));
+  });
+
   it('has a header that links to the home page and to the game', () => {
     const [header] = html.match(/<header[\s\S]*?<\/header>/) ?? [''];
     expect(header).toContain('href="/en/"');

@@ -3,6 +3,7 @@ export const contentPages = [
   'en/play/index.html',
   'en/rules/index.html',
   'en/faq/index.html',
+  'en/privacy/index.html',
 ] as const;
 export const sourceFolders = [
   'src/pages',
