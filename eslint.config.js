@@ -1,13 +1,18 @@
 import js from '@eslint/js';
 import pluginVue from 'eslint-plugin-vue';
-import { defineConfig, globalIgnores } from 'eslint/config';
+import { defineConfig } from 'eslint/config';
 import tseslint from 'typescript-eslint';
 
 export default defineConfig(
-  globalIgnores(
-    ['**/dist/**', '**/coverage/**', '**/.astro/**', 'docs/**'],
-    '**/.wrangler/**',
-  ),
+  {
+    ignores: [
+      '**/dist/**',
+      '**/coverage/**',
+      '**/.astro/**',
+      '**/.wrangler/**',
+      'docs/**',
+    ],
+  },
   js.configs.recommended,
   tseslint.configs.recommended,
   pluginVue.configs['flat/recommended'],
