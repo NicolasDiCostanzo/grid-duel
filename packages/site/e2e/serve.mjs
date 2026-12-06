@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
-import { extname, join, normalize } from 'node:path';
+import { extname, join, normalize, sep } from 'node:path';
 
 const root = join(import.meta.dirname, '..', 'dist');
 const port = Number(process.env.PORT ?? 4321);
@@ -17,9 +17,18 @@ const types = {
 };
 
 createServer(async (request, response) => {
-  const path = normalize(new URL(request.url ?? '/', 'http://x').pathname);
+  let pathname;
+  try {
+    pathname = decodeURIComponent(
+      new URL(request.url ?? '/', 'http://x').pathname,
+    );
+  } catch {
+    response.writeHead(400).end();
+    return;
+  }
+  const path = normalize(pathname);
   const file = join(root, path.endsWith('/') ? `${path}index.html` : path);
-  if (!file.startsWith(root)) {
+  if (file !== root && !file.startsWith(root + sep)) {
     response.writeHead(403).end();
     return;
   }
