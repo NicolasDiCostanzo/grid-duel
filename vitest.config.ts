@@ -10,6 +10,7 @@ export default defineConfig({
           include: [
             'packages/engine/src/**/*.test.ts',
             'packages/bot/src/**/*.test.ts',
+            'packages/protocol/src/**/*.test.ts',
             'packages/simulate/src/**/*.test.ts',
           ],
         },

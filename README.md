@@ -26,7 +26,7 @@ Git hooks live in `.githooks/` and `npm install` enables them: `pre-commit` chec
 
 ## Packages
 
-`packages/engine`, `packages/bot`, `packages/simulate` and `packages/client`, named under the neutral scope `@game` (they are private and not published). `engine` is the rules, `bot` the three bot levels, `simulate` the balance report, `client` the game app and `site` the Astro site that serves the pages and embeds the game.
+`packages/engine`, `packages/bot`, `packages/simulate`, `packages/protocol` and `packages/client`, named under the neutral scope `@game` (they are private and not published). `engine` is the rules, `bot` the three bot levels, `simulate` the balance report, `protocol` the multiplayer messages and their validation (see [docs/protocol.md](docs/protocol.md); `valibot`, MIT, validates every message once at the boundary), `client` the game app and `site` the Astro site that serves the pages and embeds the game.
 
 ## Client
 

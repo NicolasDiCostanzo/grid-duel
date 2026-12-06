@@ -165,7 +165,7 @@ Players and results are stored, and old data is removed according to the retenti
 ### Behaviours (target for tests)
 - Storage choice between D1 and KV (PLAN section 4) made in the plan with its reason; verify limits and pricing in the official documentation and ask before anything that costs money.
 - Stored: player record (anonymous identifier, optional nickname, timestamps), finished game records (seed, board size, moves, engine version, result, timeout or forfeit flags) linked to identifiers.
-- Finished rooms are deleted within days (the exact period is decided with the user); game records are kept.
+- Finished rooms are deleted shortly after the match ends (10-minute grace period, see the protocol document); game records are kept, and their retention period is decided with the user.
 - Reset identity deletes the player's record and unlinks their games (consistent with 2.3).
 - A replay check: any stored record can be replayed to the same result.
 
