@@ -1,0 +1,55 @@
+import { describe, expect, it } from 'vitest';
+import { ENGINE_VERSION, STRANGER } from '../test/fixtures/room';
+import {
+  create,
+  gameOf,
+  join,
+  nextMove,
+  move,
+  playToEnd,
+  started,
+  turnOf,
+} from '../test/room-helpers';
+import { TOKENS } from '../test/fixtures/room';
+import { step, type Room } from './room-logic';
+import { restoreRoom, snapshot } from './room-storage';
+
+const midMatch = (): Room => {
+  const first = started();
+  return step(first, TOKENS[turnOf(first)], move(nextMove(first))).room;
+};
+
+const rooms = [
+  ['a waiting room', () => create().room],
+  ['a match in progress', midMatch],
+  ['a finished match', () => playToEnd(started()).room],
+] as const;
+
+describe('snapshot and restoreRoom', () => {
+  it.each(rooms)('rebuilds %s from its stored form', (_name, build) => {
+    const room = build();
+    const stored = JSON.parse(JSON.stringify(snapshot(room)));
+    expect(restoreRoom(stored, ENGINE_VERSION)).toEqual({
+      ...room,
+      connected: [false, false],
+    });
+  });
+
+  it('keeps the seed, the moves and the engine version in the stored form', () => {
+    const room = midMatch();
+    expect(snapshot(room)).toMatchObject({
+      seed: room.seed,
+      engineVersion: ENGINE_VERSION,
+      moves: gameOf(room).moves,
+    });
+  });
+
+  it('closes a room that was started under another engine version', () => {
+    const stored = snapshot(midMatch());
+    const restored = restoreRoom(stored, 'another-version');
+    expect(restored.status).toBe('closed');
+    expect(step(restored, STRANGER, join).outputs).toEqual([
+      { to: 'sender', message: { type: 'error', code: 'unknown-room' } },
+    ]);
+  });
+});

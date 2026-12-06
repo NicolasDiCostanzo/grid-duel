@@ -1,3 +1,4 @@
+export { ENGINE_VERSION } from './version';
 export { catalog, compareTypes, getPiece } from './catalog';
 export type { Outcome, Piece } from './catalog';
 export { createRng } from './rng';

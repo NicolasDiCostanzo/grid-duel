@@ -1,30 +1,59 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { parseServerMessage, type ServerMessage } from '@game/protocol';
 import { build } from 'esbuild';
 import { Miniflare } from 'miniflare';
 
 const ENTRY = join(import.meta.dirname, '../src/worker.ts');
-const MESSAGE_WAIT_MS = 2000;
+const WAIT_MS = 2000;
+const POLL_MS = 10;
 const QUIET_WAIT_MS = 200;
 
 export type Client = {
-  socket: import('miniflare').WebSocket;
-  received: string[];
-  next: () => Promise<string>;
-  send: (text: string) => void;
+  log: ServerMessage[];
+  send: (message: unknown) => void;
+  waitFor: (
+    predicate: (message: ServerMessage) => boolean,
+    from?: number,
+  ) => Promise<ServerMessage>;
+  closed: Promise<void>;
+  isClosed: () => boolean;
+  close: () => void;
 };
 
 export type Server = {
-  connect: (code: string) => Promise<Client>;
-  attempt: (code: string) => Promise<number>;
+  connect: (path: string) => Promise<Client>;
+  request: (path: string) => Promise<number>;
   close: () => Promise<void>;
 };
 
+const sleep = (ms: number) =>
+  new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+export const quiet = () => sleep(QUIET_WAIT_MS);
+export const pause = sleep;
+
+export async function until<T>(find: () => T | undefined | false): Promise<T> {
+  const deadline = Date.now() + WAIT_MS;
+  for (;;) {
+    const found = find();
+    if (found !== undefined && found !== false) {
+      return found;
+    }
+    if (Date.now() > deadline) {
+      throw new Error('Timed out waiting for a condition');
+    }
+    await sleep(POLL_MS);
+  }
+}
+
 const upgrade = { headers: { Upgrade: 'websocket' } };
 
-export async function startServer(): Promise<Server> {
-  const dir = await mkdtemp(join(tmpdir(), 'room-spike-'));
+export async function startServer(
+  bindings: Record<string, string> = {},
+): Promise<Server> {
+  const dir = await mkdtemp(join(tmpdir(), 'room-server-'));
   const bundle = join(dir, 'worker.mjs');
   await build({
     entryPoints: [ENTRY],
@@ -32,6 +61,7 @@ export async function startServer(): Promise<Server> {
     bundle: true,
     format: 'esm',
     platform: 'neutral',
+    mainFields: ['module', 'main'],
     external: ['cloudflare:workers'],
     logLevel: 'silent',
   });
@@ -40,59 +70,53 @@ export async function startServer(): Promise<Server> {
     modulesRoot: dir,
     scriptPath: bundle,
     compatibilityDate: '2026-01-01',
+    compatibilityFlags: ['web_socket_auto_reply_to_close'],
+    bindings,
     durableObjects: { ROOM: { className: 'Room', useSQLite: true } },
   });
   await miniflare.ready;
 
   return {
-    async connect(code) {
+    async connect(path) {
       const response = await miniflare.dispatchFetch(
-        `http://localhost/ws/${code}`,
+        `http://localhost${path}`,
         upgrade,
       );
       const socket = response.webSocket;
       if (socket === null) {
         throw new Error(`Connection refused with status ${response.status}`);
       }
-      const received: string[] = [];
-      const waiting: ((text: string) => void)[] = [];
+      const log: ServerMessage[] = [];
+      let closedNow = false;
+      const closed = new Promise<void>((resolve) => {
+        socket.addEventListener('close', () => {
+          closedNow = true;
+          resolve();
+        });
+      });
       socket.addEventListener('message', (event) => {
-        const text = String(event.data);
-        const waiter = waiting.shift();
-        if (waiter === undefined) {
-          received.push(text);
-        } else {
-          waiter(text);
+        const parsed = parseServerMessage(String(event.data));
+        if (!parsed.ok) {
+          throw new Error(`The server sent an invalid message: ${event.data}`);
         }
+        log.push(parsed.message);
       });
       socket.accept();
       return {
-        socket,
-        received,
-        send: (text) => socket.send(text),
-        next: () =>
-          new Promise<string>((resolve, reject) => {
-            const queued = received.shift();
-            if (queued !== undefined) {
-              resolve(queued);
-              return;
-            }
-            const timer = setTimeout(
-              () => reject(new Error('No message received')),
-              MESSAGE_WAIT_MS,
-            );
-            waiting.push((text) => {
-              clearTimeout(timer);
-              resolve(text);
-            });
-          }),
+        log,
+        closed,
+        isClosed: () => closedNow,
+        send: (message) =>
+          socket.send(
+            typeof message === 'string' ? message : JSON.stringify(message),
+          ),
+        waitFor: (predicate, from = 0) =>
+          until(() => log.slice(from).find(predicate)),
+        close: () => socket.close(),
       };
     },
-    async attempt(code) {
-      const response = await miniflare.dispatchFetch(
-        `http://localhost/ws/${code}`,
-        upgrade,
-      );
+    async request(path) {
+      const response = await miniflare.dispatchFetch(`http://localhost${path}`);
       return response.status;
     },
     async close() {
@@ -101,6 +125,3 @@ export async function startServer(): Promise<Server> {
     },
   };
 }
-
-export const quiet = () =>
-  new Promise<void>((resolve) => setTimeout(resolve, QUIET_WAIT_MS));

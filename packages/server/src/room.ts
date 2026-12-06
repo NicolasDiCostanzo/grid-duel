@@ -1,22 +1,305 @@
+import { ENGINE_VERSION } from '@game/engine';
+import {
+  parseClientMessage,
+  type ClientMessage,
+  type ErrorCode,
+} from '@game/protocol';
 import { DurableObject } from 'cloudflare:workers';
+import { randomSeed } from './room-codes';
+import {
+  createRoom,
+  step,
+  type Input,
+  type Output,
+  type Room as RoomState,
+} from './room-logic';
+import { restoreRoom, snapshot, type StoredRoom } from './room-storage';
 
-const MAX_CONNECTIONS = 2;
-const FULL = 409;
+export type Env = {
+  ROOM: DurableObjectNamespace<Room>;
+  WAITING_TTL_MS?: string;
+  FINISHED_TTL_MS?: string;
+};
 
-export class Room extends DurableObject {
-  async fetch(): Promise<Response> {
-    if (this.ctx.getWebSockets().length >= MAX_CONNECTIONS) {
-      return new Response('Room is full', { status: FULL });
+type Attachment = {
+  code: string;
+  mode: 'create' | 'join';
+  token: string | null;
+  seated: boolean;
+  replaced: boolean;
+};
+
+const STORAGE_KEY = 'room';
+const CONFLICT = 409;
+const UPGRADED = 101;
+const DEFAULT_WAITING_TTL_MS = 15 * 60 * 1000;
+const DEFAULT_FINISHED_TTL_MS = 10 * 60 * 1000;
+
+const ttl = (value: string | undefined, fallback: number): number => {
+  const parsed = value === undefined ? fallback : Number(value);
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    throw new Error(`Invalid lifetime: ${value}`);
+  }
+  return parsed;
+};
+
+const randomBytes = (length: number) =>
+  crypto.getRandomValues(new Uint8Array(length));
+
+export class Room extends DurableObject<Env> {
+  async fetch(request: Request): Promise<Response> {
+    const code = request.headers.get('x-room-code');
+    const mode = request.headers.get('x-room-mode');
+    if (code === null || (mode !== 'create' && mode !== 'join')) {
+      throw new Error('The room was reached without the Worker headers');
+    }
+    if (mode === 'create' && (await this.stored()) !== undefined) {
+      return new Response('Code taken', { status: CONFLICT });
     }
     const { 0: client, 1: server } = new WebSocketPair();
     this.ctx.acceptWebSocket(server);
-    return new Response(null, { status: 101, webSocket: client });
+    this.attach(server, {
+      code,
+      mode,
+      token: null,
+      seated: false,
+      replaced: false,
+    });
+    return new Response(null, { status: UPGRADED, webSocket: client });
   }
 
-  webSocketMessage(sender: WebSocket, message: string | ArrayBuffer): void {
+  async webSocketMessage(
+    socket: WebSocket,
+    data: string | ArrayBuffer,
+  ): Promise<void> {
+    const parsed =
+      typeof data === 'string'
+        ? parseClientMessage(data)
+        : parseClientMessage('');
+    const attachment = this.attachment(socket);
+    if (!parsed.ok) {
+      if (attachment.seated) {
+        this.send(socket, { type: 'error', code: 'bad-message' });
+        return;
+      }
+      return this.refuse(socket, attachment, 'bad-message');
+    }
+    const message = parsed.message;
+    if (attachment.token === null) {
+      if (message.type !== 'hello') {
+        return this.refuse(socket, attachment, 'bad-message');
+      }
+      this.attach(socket, { ...attachment, token: message.token });
+      return;
+    }
+    if (attachment.seated) {
+      if (message.type === 'move' || message.type === 'leave') {
+        await this.apply(socket, attachment.token, message);
+        return;
+      }
+      this.send(socket, { type: 'error', code: 'bad-message' });
+      return;
+    }
+    if (message.type === 'create' && attachment.mode === 'create') {
+      await this.create(socket, attachment, attachment.token, message);
+    } else if (
+      message.type === 'join' &&
+      attachment.mode === 'join' &&
+      message.code === attachment.code
+    ) {
+      await this.join(socket, attachment, attachment.token, message);
+    } else {
+      this.refuse(socket, attachment, 'bad-message');
+    }
+  }
+
+  async webSocketClose(socket: WebSocket): Promise<void> {
+    await this.disconnected(socket);
+  }
+
+  async webSocketError(socket: WebSocket): Promise<void> {
+    await this.disconnected(socket);
+  }
+
+  async alarm(): Promise<void> {
+    const room = await this.load();
+    if (
+      room !== null &&
+      (room.status === 'waiting' || room.status === 'ended')
+    ) {
+      await this.wipe();
+    }
+  }
+
+  private async create(
+    socket: WebSocket,
+    attachment: Attachment,
+    token: string,
+    message: Extract<ClientMessage, { type: 'create' }>,
+  ): Promise<void> {
+    if ((await this.stored()) !== undefined) {
+      return this.refuse(socket, attachment, 'room-full');
+    }
+    const { room, outputs } = createRoom({
+      code: attachment.code,
+      boardSize: message.boardSize,
+      seed: randomSeed(randomBytes),
+      token,
+      engineVersion: ENGINE_VERSION,
+    });
+    this.attach(socket, { ...attachment, seated: true });
+    await this.commit(room, null);
+    this.dispatch(room, outputs, socket);
+  }
+
+  private async join(
+    socket: WebSocket,
+    attachment: Attachment,
+    token: string,
+    message: Extract<ClientMessage, { type: 'join' }>,
+  ): Promise<void> {
+    const room = await this.load();
+    if (room === null) {
+      return this.refuse(socket, attachment, 'unknown-room');
+    }
+    const result = step(room, token, message);
+    const refusal = result.outputs.find((output) => output.to === 'sender');
+    if (refusal?.message.type === 'error') {
+      return this.refuse(socket, attachment, refusal.message.code);
+    }
+    this.replaceSocketsOf(token, socket);
+    this.attach(socket, { ...attachment, seated: true });
+    await this.commit(result.room, room.status);
+    this.dispatch(result.room, result.outputs, socket);
+  }
+
+  private async apply(
+    socket: WebSocket,
+    token: string,
+    input: Input,
+  ): Promise<void> {
+    const room = await this.load();
+    if (room === null) {
+      throw new Error('A seated socket has no room');
+    }
+    const result = step(room, token, input);
+    await this.commit(result.room, room.status);
+    this.dispatch(result.room, result.outputs, socket);
+  }
+
+  private async disconnected(socket: WebSocket): Promise<void> {
+    const attachment = this.attachment(socket);
+    if (
+      !attachment.seated ||
+      attachment.replaced ||
+      attachment.token === null
+    ) {
+      return;
+    }
+    const room = await this.load(socket);
+    if (room === null || this.socketsOf(attachment.token, socket).length > 0) {
+      return;
+    }
+    const result = step(room, attachment.token, { type: 'disconnect' });
+    await this.commit(result.room, room.status);
+    this.dispatch(result.room, result.outputs, socket);
+  }
+
+  private async commit(
+    room: RoomState,
+    previous: RoomState['status'] | null,
+  ): Promise<void> {
+    if (room.status === 'closed') {
+      await this.wipe();
+      return;
+    }
+    await this.ctx.storage.put(STORAGE_KEY, snapshot(room));
+    if (previous === null) {
+      await this.ctx.storage.setAlarm(
+        Date.now() + ttl(this.env.WAITING_TTL_MS, DEFAULT_WAITING_TTL_MS),
+      );
+    } else if (previous !== 'ended' && room.status === 'ended') {
+      await this.ctx.storage.setAlarm(
+        Date.now() + ttl(this.env.FINISHED_TTL_MS, DEFAULT_FINISHED_TTL_MS),
+      );
+    }
+  }
+
+  private async wipe(): Promise<void> {
     for (const socket of this.ctx.getWebSockets()) {
-      if (socket !== sender) {
-        socket.send(message);
+      socket.close(1000, 'Room closed');
+    }
+    await this.ctx.storage.deleteAll();
+  }
+
+  private stored(): Promise<StoredRoom | undefined> {
+    return this.ctx.storage.get<StoredRoom>(STORAGE_KEY);
+  }
+
+  private async load(excluded?: WebSocket): Promise<RoomState | null> {
+    const stored = await this.stored();
+    if (stored === undefined) {
+      return null;
+    }
+    const room = restoreRoom(stored, ENGINE_VERSION);
+    const online = (seat: 0 | 1) => {
+      const token = room.tokens[seat];
+      return token !== null && this.socketsOf(token, excluded).length > 0;
+    };
+    return { ...room, connected: [online(0), online(1)] };
+  }
+
+  private attachment(socket: WebSocket): Attachment {
+    return socket.deserializeAttachment() as Attachment;
+  }
+
+  private attach(socket: WebSocket, attachment: Attachment): void {
+    socket.serializeAttachment(attachment);
+  }
+
+  private socketsOf(token: string, excluded?: WebSocket): WebSocket[] {
+    return this.ctx.getWebSockets().filter((socket) => {
+      const attachment = this.attachment(socket);
+      return (
+        socket !== excluded &&
+        attachment.seated &&
+        !attachment.replaced &&
+        attachment.token === token
+      );
+    });
+  }
+
+  private replaceSocketsOf(token: string, keep: WebSocket): void {
+    for (const socket of this.socketsOf(token, keep)) {
+      this.attach(socket, { ...this.attachment(socket), replaced: true });
+      socket.close(1000, 'Replaced by a new connection');
+    }
+  }
+
+  private refuse(
+    socket: WebSocket,
+    attachment: Attachment,
+    code: ErrorCode,
+  ): void {
+    this.attach(socket, attachment);
+    this.send(socket, { type: 'error', code });
+    socket.close(1000, code);
+  }
+
+  private send(socket: WebSocket, message: Output['message']): void {
+    socket.send(JSON.stringify(message));
+  }
+
+  private dispatch(
+    room: RoomState,
+    outputs: Output[],
+    sender: WebSocket,
+  ): void {
+    for (const { to, message } of outputs) {
+      const targets =
+        to === 'sender' ? [sender] : this.socketsOf(room.tokens[to] ?? '');
+      for (const target of targets) {
+        this.send(target, message);
       }
     }
   }

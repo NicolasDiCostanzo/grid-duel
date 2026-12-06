@@ -63,4 +63,4 @@ A seat is bound to the `token` of the player who took it. A connection that pres
 
 - Reconnect, move timer, forfeit after 3 timeouts or 60 s offline (2.5): a returning player sends `hello` then `join` with the same code and receives `room`, `opponent` and `state`. `ended.reason` already has `forfeit`.
 - Rate limits and their values (2.6) are listed here when chosen.
-- `engineVersion` is stored with each room and game record (2.2); it is not part of any message yet.
+- `engineVersion` is stored with each room (2.2) and is not part of any message. A room stored under another engine version than the running one is closed: its players get `unknown-room`.

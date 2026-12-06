@@ -23,3 +23,24 @@ export const forfeits = [
   [0, 1],
   [1, 0],
 ] as const;
+
+export const CODE_PATTERN = /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6}$/;
+export const SHORT_TTL = { WAITING_TTL_MS: '300', FINISHED_TTL_MS: '300' };
+export const TTL_PAUSE_MS = 900;
+
+export const refusedFirstMessages = [
+  ['a create message', { type: 'create', boardSize: '2x2' }],
+  ['a join message', { type: 'join', code: CODE }],
+  ['text that is not JSON', '{"type":'],
+] as const;
+
+export const wrongModeMessages = [
+  ['join on the creation address', 'new', { type: 'join', code: 'ABC234' }],
+  ['create on a room address', 'room', { type: 'create', boardSize: '2x2' }],
+  ['join with another code', 'room', { type: 'join', code: 'ZZZ222' }],
+] as const;
+
+export const plainRequests = [
+  ['an unknown path', '/', 404],
+  ['a room address without an upgrade', '/ws/ABC234', 426],
+] as const;

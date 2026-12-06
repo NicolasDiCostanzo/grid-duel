@@ -1,13 +1,5 @@
-import {
-  applyMove,
-  legalMoves,
-  replay,
-  view,
-  type GameState,
-  type Move,
-  type PlayerId,
-} from '@game/engine';
-import { parseServerMessage, type ClientMessage } from '@game/protocol';
+import { applyMove, replay, view, type PlayerId } from '@game/engine';
+import { parseServerMessage } from '@game/protocol';
 import { describe, expect, it } from 'vitest';
 import {
   CODE,
@@ -20,75 +12,18 @@ import {
   rejectedMoves,
 } from '../test/fixtures/room';
 import {
-  closeRoom,
-  createRoom,
-  roomRecord,
-  step,
-  type Output,
-  type Room,
-} from './room-logic';
-
-const join: ClientMessage = { type: 'join', code: CODE };
-const move = (candidate: Move): ClientMessage => ({
-  type: 'move',
-  pieceId: candidate.pieceId,
-  cell: candidate.cell,
-});
-
-const create = () =>
-  createRoom({
-    code: CODE,
-    boardSize: '2x2',
-    seed: SEED,
-    token: TOKENS[0],
-    engineVersion: ENGINE_VERSION,
-  });
-
-const started = (): Room => step(create().room, TOKENS[1], join).room;
-
-const gameOf = (room: Room): GameState => {
-  if (room.game === null) {
-    throw new Error('The game has not started');
-  }
-  return room.game;
-};
-
-const turnOf = (room: Room): PlayerId => {
-  const player = gameOf(room).round.currentPlayer;
-  if (player === null) {
-    throw new Error('No player to move');
-  }
-  return player;
-};
-
-const nextMove = (room: Room): Move => {
-  const first = legalMoves(gameOf(room))[0];
-  if (first === undefined) {
-    throw new Error('No legal move');
-  }
-  return first;
-};
-
-const to = (outputs: Output[], seat: Output['to']) =>
-  outputs.filter((output) => output.to === seat).map((o) => o.message);
-
-const typesTo = (outputs: Output[], seat: Output['to']) =>
-  to(outputs, seat).map((message) => message.type);
-
-const playToEnd = (room: Room) => {
-  let current = room;
-  const outputs: Output[] = [];
-  while (current.status === 'playing') {
-    const result = step(
-      current,
-      TOKENS[turnOf(current)],
-      move(nextMove(current)),
-    );
-    current = result.room;
-    outputs.push(...result.outputs);
-  }
-  return { room: current, outputs };
-};
+  create,
+  gameOf,
+  join,
+  move,
+  nextMove,
+  playToEnd,
+  started,
+  to,
+  turnOf,
+  typesTo,
+} from '../test/room-helpers';
+import { closeRoom, roomRecord, step } from './room-logic';
 
 describe('createRoom', () => {
   it('seats the creator at 0 and waits for a second player', () => {
