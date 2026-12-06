@@ -1,7 +1,7 @@
 import js from '@eslint/js';
 import pluginVue from 'eslint-plugin-vue';
-import tseslint from 'typescript-eslint';
 import { defineConfig, globalIgnores } from 'eslint/config';
+import tseslint from 'typescript-eslint';
 
 export default defineConfig(
   globalIgnores(['**/dist/**', '**/coverage/**', '**/.astro/**', 'docs/**']),

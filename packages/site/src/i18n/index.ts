@@ -11,15 +11,25 @@ type Leaves<T, Prefix extends string = ''> = {
 
 export type MessageKey = Leaves<typeof messages>;
 
-export function t(key: MessageKey): string {
+export function translate(
+  key: string,
+  values?: Record<string, string | number>,
+): string {
   const value = key
     .split('.')
     .reduce<unknown>(
-      (node, part) => (node as Record<string, unknown>)[part],
+      (node, part) => (node as Record<string, unknown> | undefined)?.[part],
       messages,
     );
   if (typeof value !== 'string') {
     throw new Error(`No translation for ${key}`);
   }
-  return value;
+  return value.replace(/\{(\w+)\}/g, (_, name: string) =>
+    values && name in values ? String(values[name]) : `{${name}}`,
+  );
 }
+
+export const t = (
+  key: MessageKey,
+  values?: Record<string, string | number>,
+): string => translate(key, values);

@@ -1,5 +1,6 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { Window } from 'happy-dom';
 
 export const distDir = join(import.meta.dirname, '..', 'dist');
 
@@ -38,3 +39,27 @@ export const tagText = (html: string, tag: string): string[] =>
       .replace(/<template[\s\S]*?<\/template>/g, '')
       .matchAll(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)</${tag}>`, 'g')),
   ].map((match) => textOf(match[1] ?? ''));
+
+export const parse = (html: string): Document => {
+  const window = new Window({
+    settings: {
+      disableJavaScriptEvaluation: true,
+      disableJavaScriptFileLoading: true,
+      disableCSSFileLoading: true,
+    },
+  });
+  window.document.documentElement.innerHTML = html;
+  return window.document as unknown as Document;
+};
+
+export const visibleText = (html: string, without: string[] = []): string => {
+  const document = parse(html);
+  for (const selector of ['script', 'style', 'template', ...without]) {
+    for (const element of document.querySelectorAll(selector)) {
+      element.remove();
+    }
+  }
+  return (document.documentElement.textContent ?? '')
+    .replace(/\s+/g, ' ')
+    .trim();
+};

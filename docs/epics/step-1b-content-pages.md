@@ -54,8 +54,18 @@ Three English pages that own the "play online / multiplayer / with friends / aga
 ### Behaviours (target for checks)
 - Home: what the game is, three ways to play (solo available now, friend room and public match marked as coming later), a play button. A factual descriptive sentence may name the original game and Cult of the Lamb, next to the non-affiliation line (PLAN section 2).
 - Rules page: our placeholder names, a mapping table to the original's slots, and the differences from the original (from RULES.md: no Trickster+, no betting, interpretations). The tables are generated from the catalog and translation files so they never drift.
-- FAQ page with `FAQPage` structured data. Questions drafted for the user to approve.
+- FAQ page. Questions drafted for the user to approve.
 - No illustration, name or text taken from the original game or the wiki beyond factual descriptions.
+
+### Rule decisions and measures
+- Pages (`packages/site/src/pages/en/`): home, rules, FAQ; the header links to all of them. Home title: "Welcome to {name}".
+- Tables of the rules page come from `typeRows`, `blessingRows` and `keeperRows` (`src/content/rules.ts`): our names from the game's translation file, descriptions from the site's, the original's names from `src/content/originals.ts`. Tests check one row per catalog effect, unique names, no original name in a description, the type cycle against the original's, and the original names against the frozen copy of the original rules (the unused Trickster+ is the one left out and is listed in the differences).
+- The original's names (Flockade, Cult of the Lamb and the piece and blessing names) are allowed only in `data-original` elements; a test strips them from every content page and fails on any name left. The test was mutation-checked.
+- FAQ: eight questions drafted for the user to approve: is it free, do I need an account, can I play against the computer, can I play with a friend (not yet), can I be matched with a stranger (not yet), is this the Cult of the Lamb mini-game, how do I win a match, does it work on a phone. **They need your approval.**
+- No `FAQPage` structured data: Google's changelog says the FAQ rich result no longer appears in Google Search since 7 May 2026 (entries of 8 May and 15 June 2026, read through a fetch tool), so the user chose to drop it. The first version had it, built from the same items.
+
+### Delivered interface (used by 1b.3 and later)
+`faqItems()` (`src/content/faq.ts`), `differences()` and `interpretations()` (`src/content/differences.ts`), `translate(key, values)` and `t(key, values)` (`src/i18n/index.ts`). Test helpers `parse` and `visibleText` (`test/built.ts`) read a built page as a DOM, with scripts inert. `Layout.astro` has a `head` slot.
 
 ### Done when
 Pages build, structured data validates (verify the validator in the official docs), and a test checks that the original's words appear only in the allowed factual sentences. `npm test` passes.

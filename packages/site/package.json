@@ -14,11 +14,13 @@
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
     "@playwright/test": "^1.65.1",
+    "happy-dom": "^21.0.4",
     "typescript": "^6.0.3"
   },
   "dependencies": {
     "@astrojs/vue": "^7.1.6",
     "@game/client": "*",
+    "@game/engine": "*",
     "astro": "^7.4.13",
     "vue": "^3.5.46"
   }

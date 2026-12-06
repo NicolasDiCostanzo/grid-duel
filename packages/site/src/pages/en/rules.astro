@@ -1,0 +1,103 @@
+---
+import { en as game } from '@game/client/src/i18n/en';
+import { differences, interpretations } from '../../content/differences';
+import { blessingRows, keeperRows, typeRows } from '../../content/rules';
+import Layout from '../../layouts/Layout.astro';
+import { t } from '../../i18n';
+
+const types = game.pieces.types;
+const duel = { rock: types.r0, paper: types.r1, scissors: types.r2 };
+---
+
+<Layout title={t('rules.title')} description={t('rules.description')}>
+  <h1>{t('rules.title')}</h1>
+  <h2>{t('rules.how.title')}</h2>
+  <p>{t('rules.how.board')}</p>
+  <p>{t('rules.how.place')}</p>
+  <p>{t('rules.how.duel', duel)}</p>
+  <p>{t('rules.how.score')}</p>
+
+  <h2>{t('rules.pieces.title')}</h2>
+  <p>{t('rules.pieces.intro')}</p>
+
+  <h3 id="types-heading">{t('rules.pieces.types')}</h3>
+  <div class="table-scroll">
+    <table class="types" data-original aria-labelledby="types-heading">
+      <thead>
+        <tr>
+          <th scope="col">{t('rules.pieces.ours')}</th>
+          <th scope="col">{t('rules.pieces.original')}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {
+          typeRows().map((row) => (
+            <tr>
+              <th scope="row">{row.ours}</th>
+              <td>{row.original}</td>
+            </tr>
+          ))
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <h3 id="blessings-heading">{t('rules.pieces.blessings')}</h3>
+  <div class="table-scroll">
+    <table class="blessings" data-original aria-labelledby="blessings-heading">
+      <thead>
+        <tr>
+          <th scope="col">{t('rules.pieces.ours')}</th>
+          <th scope="col">{t('rules.pieces.original')}</th>
+          <th scope="col">{t('rules.pieces.effect')}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {
+          blessingRows().map((row) => (
+            <tr>
+              <th scope="row">{row.ours}</th>
+              <td>{row.original}</td>
+              <td>{row.description}</td>
+            </tr>
+          ))
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <h3 id="keepers-heading">{t('rules.pieces.keepers')}</h3>
+  <div class="table-scroll">
+    <table class="keepers" data-original aria-labelledby="keepers-heading">
+      <thead>
+        <tr>
+          <th scope="col">{t('rules.pieces.ours')}</th>
+          <th scope="col">{t('rules.pieces.original')}</th>
+          <th scope="col">{t('rules.pieces.effect')}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {
+          keeperRows().map((row) => (
+            <tr>
+              <th scope="row">{row.ours}</th>
+              <td>{row.original}</td>
+              <td>{row.description}</td>
+            </tr>
+          ))
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <h2>{t('rules.differences.title')}</h2>
+  <ul class="differences" data-original>
+    {differences().map((text) => <li>{text}</li>)}
+  </ul>
+
+  <h2>{t('rules.interpretations.title')}</h2>
+  <p>{t('rules.interpretations.intro')}</p>
+  <ul class="interpretations">
+    {interpretations().map((text) => <li>{text}</li>)}
+  </ul>
+</Layout>
