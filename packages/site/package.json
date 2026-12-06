@@ -9,12 +9,14 @@
     "build": "astro build",
     "preview": "astro preview",
     "typecheck": "astro check",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "generate:og": "tsx scripts/generate-og.ts"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
     "@playwright/test": "^1.65.1",
     "happy-dom": "^21.0.4",
+    "tsx": "^4.23.15",
     "typescript": "^6.0.3"
   },
   "dependencies": {

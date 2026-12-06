@@ -9,3 +9,8 @@ export const sourceFolders = [
   'src/layouts',
   'src/components',
 ] as const;
+
+export const SITE = 'http://localhost:4321';
+
+export const pageUrl = (file: string): string =>
+  `/${file.replace(/index\.html$/, '')}`;

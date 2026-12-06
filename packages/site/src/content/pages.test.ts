@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { originalWords } from '../../test/fixtures/content';
 import {
   differenceKeys,
   interpretationKeys,
+  originalWords,
 } from '../../test/fixtures/content';
-import { faqItems } from './faq';
 import { differences, interpretations } from './differences';
+import { faqItems } from './faq';
 
 describe('the differences from the original', () => {
   it('has one text per difference, with every value filled in', () => {
