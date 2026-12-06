@@ -77,6 +77,9 @@ export class Room extends DurableObject<Env> {
         ? parseClientMessage(data)
         : parseClientMessage('');
     const attachment = this.attachment(socket);
+    if (attachment.replaced) {
+      return;
+    }
     if (!parsed.ok) {
       if (attachment.seated) {
         this.send(socket, { type: 'error', code: 'bad-message' });
