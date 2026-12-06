@@ -11,6 +11,12 @@ import { t } from './i18n';
 
 const siteDir = join(import.meta.dirname, '..');
 const png = readFileSync(join(siteDir, 'public/og.png'));
+const sha256 = (data: string | Buffer) =>
+  createHash('sha256').update(data).digest('hex');
+const [html, pngHash] = readFileSync(join(siteDir, 'scripts/og.hash'), 'utf8')
+  .trim()
+  .split('\n');
+const recorded = { html, png: pngHash };
 
 describe('the HTML the Open Graph image is made from', () => {
   const html = ogHtml();
@@ -64,12 +70,11 @@ describe('public/og.png', () => {
   });
 
   it('is up to date with the tokens and the translations it is made from', () => {
-    const recorded = readFileSync(
-      join(siteDir, 'scripts/og.hash'),
-      'utf8',
-    ).trim();
-    const current = createHash('sha256').update(ogHtml()).digest('hex');
-    expect(current).toBe(recorded);
+    expect(sha256(ogHtml())).toBe(recorded.html);
+  });
+
+  it('is the image that was generated, byte for byte', () => {
+    expect(sha256(png)).toBe(recorded.png);
   });
 
   it('is published at the root of the site', () => {
