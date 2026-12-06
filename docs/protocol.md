@@ -12,7 +12,7 @@ Status: epic 2.1 defines the messages and their validation. Behaviour marked "la
 
 ## Connection
 
-A client opens `wss://<server>/ws/<code>` for an existing room, or `/ws/new` to create one. The first message must be `hello`. Any other first message is answered with `error bad-message` and the socket is closed. A message longer than 4096 characters is rejected as `bad-message`.
+A client opens `wss://<server>/ws/<code>` for an existing room, or `/ws/new` to create one. The first message must be `hello`. After it, `/ws/new` accepts only `create` and `/ws/<code>` accepts only `join`, whose `code` must equal the one in the address; anything else is a `bad-message`. Any other first message is answered with `error bad-message` and the socket is closed. A message longer than 4096 characters is rejected as `bad-message`.
 
 ## Client to server
 
@@ -22,7 +22,7 @@ A client opens `wss://<server>/ws/<code>` for an existing room, or `/ws/new` to 
 | `create` | `boardSize` (`2x2` or `2x3`)        | Creates a room; the creator takes seat 0.                                                     |
 | `join`   | `code`                              | Joins a room as the second player (seat 1). The code is case-insensitive.                     |
 | `move`   | `pieceId`, `cell {column, row}`     | Places a piece. The shape is checked here, legality (offer, turn, bounds) by the engine.      |
-| `leave`  | none                                | The player leaves. Before the match ends this is a forfeit.                                   |
+| `leave`  | none                                | The player gives up on purpose (a "leave game" button). Before the match ends this is a forfeit. Closing the tab or losing the connection is not a `leave`: see Seat ownership. |
 
 ## Server to client
 
@@ -44,6 +44,8 @@ Error codes: `unknown-room` (no such code, or expired), `room-full` (both seats 
 4. When the match ends, both receive `ended`, then the room is finished.
 
 ## Seat ownership
+
+A closed socket is a disconnection, not a forfeit: the other player gets `opponent {connected: false}` and the seat stays bound to its token, so the player can return with `hello` and `join`. Until epic 2.5 adds the 60 s limit, a disconnected player has no time limit.
 
 A seat is bound to the `token` of the player who took it. A connection that presents the same token for the same room takes over that seat (a second tab replaces the first); any other token gets `room-full`. The token is a secret known only to its browser: the server never sends it to the other player. In epic 2.1 the token is only a string; epic 2.3 makes it the server-recognised identifier (cookie plus this token, for wrapped apps on another origin).
 
