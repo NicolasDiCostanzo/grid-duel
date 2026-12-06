@@ -26,7 +26,7 @@ Git hooks live in `.githooks/` and `npm install` enables them: `pre-commit` chec
 
 ## Packages
 
-`packages/engine`, `packages/bot`, `packages/simulate`, `packages/protocol` and `packages/client`, named under the neutral scope `@game` (they are private and not published). `engine` is the rules, `bot` the three bot levels, `simulate` the balance report, `protocol` the multiplayer messages and their validation (see [docs/protocol.md](docs/protocol.md); `valibot`, MIT, validates every message once at the boundary), `client` the game app and `site` the Astro site that serves the pages and embeds the game.
+`packages/engine`, `packages/bot`, `packages/simulate`, `packages/protocol`, `packages/server` and `packages/client`, named under the neutral scope `@game` (they are private and not published). `engine` is the rules, `bot` the three bot levels, `simulate` the balance report, `server` the room server (Cloudflare Worker and Durable Object, see below), `protocol` the multiplayer messages and their validation (see [docs/protocol.md](docs/protocol.md); `valibot`, MIT, validates every message once at the boundary), `client` the game app and `site` the Astro site that serves the pages and embeds the game.
 
 ## Client
 
@@ -41,6 +41,14 @@ Choices and why:
 - **Type check and lint:** `vue-tsc` checks the `.vue` files and `eslint-plugin-vue` lints them (its layout rules are off, Prettier formats).
 
 Not in this epic: labels that explain each effect, animations and sound (1.11), the reskin test (1.12), deployment (1.13). The 360 px layout was checked in Chrome with a viewport of that width; no real phone was available.
+
+## Server
+
+`packages/server` is a Cloudflare Worker that sends each `/ws/<code>` WebSocket to one `Room` Durable Object (SQLite-backed, the only kind the Workers Free plan allows; Hibernation API). Epic 2.1 is a spike: a room accepts two connections and relays each message to the other, a third gets HTTP 409. The game, the protocol messages and the codes arrive in epic 2.2.
+
+- `npm run dev -w @game/server` runs it locally with `wrangler dev` (default address `http://localhost:8787`). Set `WRANGLER_SEND_METRICS=false` to turn off Wrangler's anonymous usage data.
+- The tests start the same code in Miniflare (MIT) from plain Vitest. `@cloudflare/vitest-pool-workers` was not used: version 0.23.0 requires `vitest ^4.1` and the repo is on Vitest 5. `esbuild` bundles the worker for the test.
+- `wrangler`, `miniflare`, `@cloudflare/workers-types` and `esbuild` are development dependencies, all MIT or MIT/Apache-2.0. Nothing is deployed: production deployment is asked for in epic 2.8.
 
 ## Site
 

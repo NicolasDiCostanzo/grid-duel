@@ -4,7 +4,10 @@ import { defineConfig, globalIgnores } from 'eslint/config';
 import tseslint from 'typescript-eslint';
 
 export default defineConfig(
-  globalIgnores(['**/dist/**', '**/coverage/**', '**/.astro/**', 'docs/**']),
+  globalIgnores(
+    ['**/dist/**', '**/coverage/**', '**/.astro/**', 'docs/**'],
+    '**/.wrangler/**',
+  ),
   js.configs.recommended,
   tseslint.configs.recommended,
   pluginVue.configs['flat/recommended'],

@@ -11,6 +11,7 @@ export default defineConfig({
             'packages/engine/src/**/*.test.ts',
             'packages/bot/src/**/*.test.ts',
             'packages/protocol/src/**/*.test.ts',
+            'packages/server/src/**/*.test.ts',
             'packages/simulate/src/**/*.test.ts',
           ],
         },
