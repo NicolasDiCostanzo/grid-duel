@@ -127,6 +127,17 @@ An anonymous identifier exists in the browser, with a privacy notice and a "rese
 - A privacy notice page in English: what is stored (the pseudonymous identifier, nothing else at this stage), why, retention, how to reset. Draft for the user to approve; the legal wording needs a human check (GDPR, France).
 - The notice is linked from the footer on every page.
 
+### Rule decisions and measures
+- Identifier: 32 hexadecimal digits from `crypto.getRandomValues`, stored in local storage under `anonymousId`. A stored value that does not match is replaced. All reads and writes are wrapped, so a blocked storage (private window, site data off) leaves the app working with an in-memory identifier. No email, password or third-party login.
+- One module, `packages/client/src/identity/identity.ts`, behind an `IdentityStore` interface (`read`, `write`, `clear`): the server cookie (step 2) and the account merge (step 7) become other stores, callers keep `getIdentity().current()` and `reset()`.
+- The identifier is created on the first visit by the game on the site (`SoloGame.vue`) and by the standalone client (`main.ts`).
+- Reset: `ResetIdentity.vue`, on the privacy page. It asks first (a labelled group, focus on Cancel, Escape or Cancel closes it and gives the focus back), then deletes and recreates the identifier and announces the result in a polite live region. The `accessibility` skill named by the epic is disabled in the author's settings, so these practices were applied and tested directly (focus, labels, live region), without a full audit.
+- Privacy notice: `/en/privacy/`, **a draft that needs your approval and a legal check** (GDPR, France): what is stored (the identifier, nothing else), why, how long, your choices, contact. The contact section says the publisher's name and address will be given before publication; they are not written yet. The page carries a "Draft" banner and a test requires it: remove both once the text is approved. PLAN section 10's checklist item for the privacy notice and the reset button is **not ticked**.
+- The claim "no cookies, no analytics, nothing else stored" is checked, not just written: a Playwright test visits the game and finds one local storage entry, an empty session storage and no cookie. It will need updating when a feature stores something else (for example the mute setting of 1.11).
+
+### Delivered interface (used by 1b.5 and step 2)
+`createIdentity`, `createBrowserStore`, `getIdentity` and the `Identity` and `IdentityStore` types (`packages/client/src/identity/identity.ts`); the `ResetIdentity` component takes an optional `identity` prop.
+
 ### Done when
 Tests cover creation, persistence, reset, and behaviour when storage is unavailable. The user has approved the notice text. `npm test` passes.
 

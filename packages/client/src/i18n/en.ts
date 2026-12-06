@@ -44,6 +44,14 @@ export const en = {
     again: 'Play again',
     settings: 'New settings',
   },
+  identity: {
+    reset: 'Reset my identity',
+    confirm:
+      'This deletes your anonymous identifier from this browser and creates a new one. Continue?',
+    yes: 'Yes, reset',
+    cancel: 'Cancel',
+    done: 'Your identity was reset.',
+  },
   piece: { nullified: 'blessing cancelled' },
   points: 'no points | {n} point | {n} points',
   pieces: {
