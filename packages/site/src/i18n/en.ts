@@ -14,7 +14,46 @@ export const site = {
     noscript: 'The game needs JavaScript. Turn it on to play.',
   },
   footer: {
+    privacy: 'Privacy',
     nonAffiliation: 'Not affiliated with Massive Monster or Devolver Digital.',
+  },
+  privacy: {
+    title: 'Privacy notice',
+    description:
+      'What {name} stores in your browser, why, for how long, and how to reset it.',
+    draft: 'Draft: this notice has not been approved yet.',
+    intro:
+      'This notice says what {name} keeps about you. In short: one random identifier in your browser, and nothing else.',
+    noscript:
+      "Resetting your identity needs JavaScript. Without it, clear this site's data in your browser settings.",
+    stored: {
+      title: 'What is stored',
+      identifier:
+        'An anonymous identifier: a random number your browser creates the first time you open the game and keeps in its local storage for this site. It is not linked to your name, your email address or an account, because the game asks for none.',
+      nothingElse:
+        'Nothing else is stored: no cookies, no analytics, no advertising and no data from other services.',
+    },
+    why: {
+      title: 'Why',
+      text: 'The identifier lets later versions of the game recognise your browser, for example to give you back your seat in a room. Today the game runs entirely in your browser, and the identifier is not sent anywhere.',
+    },
+    retention: {
+      title: 'How long it is kept',
+      text: "In your browser, until you reset it or clear this site's data. Nothing is kept on a server today. This notice will be updated before that changes.",
+    },
+    choices: {
+      title: 'Your choices',
+      text: "You can reset your identity at any time with the button below. This deletes the identifier from this browser and creates a new one. You can also clear this site's data in your browser settings.",
+    },
+    contact: {
+      title: 'Contact',
+      text: "The publisher's name and address, and how to ask a question about this notice, will be given here before the game is published.",
+    },
+  },
+  meta: {
+    ogTagline: 'A free board game for two',
+    ogImageAlt:
+      '{name}: a board of squares with a circle, a square, a triangle and a diamond.',
   },
   rules: {
     title: 'Rules',

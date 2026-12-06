@@ -5,6 +5,12 @@
     "types": ["node"],
     "noUncheckedIndexedAccess": true
   },
-  "include": ["src", "test", "astro.config.mjs", ".astro/types.d.ts"],
+  "include": [
+    "src",
+    "test",
+    "scripts",
+    "astro.config.mjs",
+    ".astro/types.d.ts"
+  ],
   "exclude": ["dist"]
 }

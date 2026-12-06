@@ -17,8 +17,8 @@ import {
   originalWords,
   waysToPlay,
 } from '../test/fixtures/content';
-import { blessingRows, keeperRows, typeRows } from './content/rules';
 import { contentPages, sourceFolders } from '../test/fixtures/pages';
+import { blessingRows, keeperRows, typeRows } from './content/rules';
 import { t } from './i18n';
 
 const siteDir = join(import.meta.dirname, '..');
@@ -82,6 +82,11 @@ describe.each(contentPages)('the shared layout of %s', (page) => {
   it('has the non-affiliation line in its footer', () => {
     const [footer] = tagText(html, 'footer');
     expect(footer).toContain(t('footer.nonAffiliation'));
+  });
+
+  it('links to the privacy notice from its footer', () => {
+    const link = parse(html).querySelector('footer a[href="/en/privacy/"]');
+    expect(link?.textContent?.trim()).toBe(t('footer.privacy'));
   });
 
   it('has a header that links to the home page and to the game', () => {

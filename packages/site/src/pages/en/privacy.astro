@@ -1,0 +1,38 @@
+---
+import ResetIdentity from '@game/client/src/components/ResetIdentity.vue';
+import { en as game } from '@game/client/src/i18n/en';
+import Layout from '../../layouts/Layout.astro';
+import { t } from '../../i18n';
+
+const values = { name: game.product.name };
+---
+
+<Layout
+  title={t('privacy.title')}
+  description={t('privacy.description', values)}
+>
+  <h1>{t('privacy.title')}</h1>
+  <p data-draft><strong>{t('privacy.draft')}</strong></p>
+  <p>{t('privacy.intro', values)}</p>
+
+  <h2>{t('privacy.stored.title')}</h2>
+  <p>{t('privacy.stored.identifier')}</p>
+  <p>{t('privacy.stored.nothingElse')}</p>
+
+  <h2>{t('privacy.why.title')}</h2>
+  <p>{t('privacy.why.text')}</p>
+
+  <h2>{t('privacy.retention.title')}</h2>
+  <p>{t('privacy.retention.text')}</p>
+
+  <h2>{t('privacy.choices.title')}</h2>
+  <p>{t('privacy.choices.text')}</p>
+  <ResetIdentity client:only="vue">
+    <div slot="fallback">
+      <noscript><p>{t('privacy.noscript')}</p></noscript>
+    </div>
+  </ResetIdentity>
+
+  <h2>{t('privacy.contact.title')}</h2>
+  <p>{t('privacy.contact.text')}</p>
+</Layout>
