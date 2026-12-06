@@ -1,3 +1,4 @@
+import type { GameEvent, GameView } from '@game/engine';
 import * as v from 'valibot';
 
 const MAX_CLIENT_MESSAGE_LENGTH = 4096;
@@ -106,7 +107,10 @@ const serverMessage = v.variant('type', [
 ]);
 
 export type ClientMessage = v.InferOutput<typeof clientMessage>;
-export type ServerMessage = v.InferOutput<typeof serverMessage>;
+type ParsedServerMessage = v.InferOutput<typeof serverMessage>;
+export type ServerMessage =
+  | Exclude<ParsedServerMessage, { type: 'state' }>
+  | { type: 'state'; view: GameView; events: readonly GameEvent[] };
 export type ErrorCode = (typeof errorCodes)[number];
 export type ParseResult<T> =
   { ok: true; message: T } | { ok: false; error: { code: 'bad-message' } };

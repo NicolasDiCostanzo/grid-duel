@@ -44,11 +44,13 @@ Not in this epic: labels that explain each effect, animations and sound (1.11), 
 
 ## Server
 
-`packages/server` is a Cloudflare Worker that sends each `/ws/<code>` WebSocket to one `Room` Durable Object (SQLite-backed, the only kind the Workers Free plan allows; Hibernation API). Epic 2.1 is a spike: a room accepts two connections and relays each message to the other, a third gets HTTP 409. The game, the protocol messages and the codes arrive in epic 2.2.
+`packages/server` is a Cloudflare Worker that sends each `/ws/<code>` WebSocket to one `Room` Durable Object (SQLite-backed, the only kind the Workers Free plan allows; Hibernation API), and `/ws/new` to a freshly generated code (a taken code is retried, up to 5 times). The rules of a room are a pure module, `src/room-logic.ts` (seats, moves, forfeit, record), and the Durable Object only connects sockets and storage to it. The protocol is in [docs/protocol.md](docs/protocol.md).
 
+- **Storage:** a room is stored as its seed, board size, moves, seat tokens, status and engine version, and the game is rebuilt with the engine's `replay` when the object wakes up. A waiting room is deleted after 15 minutes and a finished room 10 minutes after the match ends (alarms; `WAITING_TTL_MS` and `FINISHED_TTL_MS` override them in tests).
+- **Engine version:** `ENGINE_VERSION` (`packages/engine/src/version.ts`) is stored with each room. Raise it whenever a change could alter the outcome of a recorded game. The server bundles one engine, so a room stored under another version is closed and answers `unknown-room`; keeping several engines is for the first real rules change.
 - `npm run dev -w @game/server` runs it locally with `wrangler dev` (default address `http://localhost:8787`). Set `WRANGLER_SEND_METRICS=false` to turn off Wrangler's anonymous usage data.
 - The tests start the same code in Miniflare (MIT) from plain Vitest. `@cloudflare/vitest-pool-workers` was not used: version 0.23.0 requires `vitest ^4.1` and the repo is on Vitest 5. `esbuild` bundles the worker for the test.
-- `wrangler`, `miniflare`, `@cloudflare/workers-types` and `esbuild` are development dependencies, all MIT or MIT/Apache-2.0. Nothing is deployed: production deployment is asked for in epic 2.8.
+- `wrangler`, `miniflare`, `@cloudflare/workers-types` and `esbuild` are development dependencies, all MIT or MIT/Apache-2.0. `web_socket_auto_reply_to_close` is set as a compatibility flag so a closed client socket closes the server side too. Nothing is deployed: production deployment is asked for in epic 2.8.
 
 ## Site
 

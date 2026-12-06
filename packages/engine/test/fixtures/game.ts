@@ -153,6 +153,7 @@ export const drawnHistory: readonly RoundResult[] = ['draw', 'draw', 'draw'];
 export const drawnSeeds: readonly number[] = randomSeeds.slice(0, 40);
 
 export const publicExports = [
+  'ENGINE_VERSION',
   'GameError',
   'PlacementError',
   'applyMove',

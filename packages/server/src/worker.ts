@@ -1,20 +1,58 @@
-import { Room } from './room';
+import { Room, type Env } from './room';
+import { CODE_PATTERN, generateCode, tryCodes } from './room-codes';
 
 export { Room };
 
-type Env = { ROOM: DurableObjectNamespace<Room> };
+const ROOM_PATH = /^\/ws\/([A-Za-z0-9]+)$/;
+const MAX_CODE_ATTEMPTS = 5;
+const NOT_FOUND = 404;
+const UPGRADE_REQUIRED = 426;
+const UNAVAILABLE = 503;
+const CONFLICT = 409;
 
-const ROOM_PATH = /^\/ws\/([A-Z0-9]+)$/;
+const randomBytes = (length: number) =>
+  crypto.getRandomValues(new Uint8Array(length));
+
+const forward = (
+  request: Request,
+  code: string,
+  mode: 'create' | 'join',
+): Request => {
+  const headers = new Headers(request.headers);
+  headers.set('x-room-code', code);
+  headers.set('x-room-mode', mode);
+  return new Request(request.url, { headers });
+};
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
-    const code = ROOM_PATH.exec(new URL(request.url).pathname)?.[1];
-    if (code === undefined) {
-      return new Response('Not found', { status: 404 });
+    const path = ROOM_PATH.exec(
+      new URL(request.url).pathname,
+    )?.[1]?.toUpperCase();
+    if (path === undefined || (path !== 'NEW' && !CODE_PATTERN.test(path))) {
+      return new Response('Not found', { status: NOT_FOUND });
     }
     if (request.headers.get('Upgrade') !== 'websocket') {
-      return new Response('Expected a WebSocket upgrade', { status: 426 });
+      return new Response('Expected a WebSocket upgrade', {
+        status: UPGRADE_REQUIRED,
+      });
     }
-    return env.ROOM.get(env.ROOM.idFromName(code)).fetch(request);
+    const room = (code: string) => env.ROOM.get(env.ROOM.idFromName(code));
+    if (path !== 'NEW') {
+      return room(path).fetch(forward(request, path, 'join'));
+    }
+    const created = await tryCodes(
+      () => generateCode(randomBytes),
+      async (code) => {
+        const response = await room(code).fetch(
+          forward(request, code, 'create'),
+        );
+        return response.status === CONFLICT ? null : response;
+      },
+      MAX_CODE_ATTEMPTS,
+    );
+    return (
+      created ?? new Response('No room code available', { status: UNAVAILABLE })
+    );
   },
 };
