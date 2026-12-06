@@ -7,6 +7,7 @@ import {
   SEED,
   STRANGER,
   TOKENS,
+  creatorOnline,
   forfeits,
   messageTypesAtJoin,
   rejectedMoves,
@@ -65,6 +66,20 @@ describe('join', () => {
       status: 'playing',
     });
   });
+
+  it.each(creatorOnline)(
+    'tells the joining player whether the creator is online (%s)',
+    (online) => {
+      const waiting = online
+        ? create().room
+        : step(create().room, TOKENS[0], { type: 'disconnect' }).room;
+      const { outputs } = step(waiting, TOKENS[1], join);
+      expect(to(outputs, 1)).toContainEqual({
+        type: 'opponent',
+        connected: online,
+      });
+    },
+  );
 
   it('refuses a third player with room-full and changes nothing', () => {
     const before = started();

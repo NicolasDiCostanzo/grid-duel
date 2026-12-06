@@ -158,6 +158,7 @@ function join(room: Room, token: string): Result {
       { to: 0, message: { type: 'opponent', connected: true } },
       stateMessage(game, 0, []),
       roomMessage(next, 1),
+      { to: 1, message: { type: 'opponent', connected: next.connected[0] } },
       stateMessage(game, 1, []),
     ],
   };

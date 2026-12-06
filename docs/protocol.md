@@ -12,7 +12,7 @@ Status: epic 2.1 defines the messages and their validation. Behaviour marked "la
 
 ## Connection
 
-A client opens `wss://<server>/ws/<code>` for an existing room, or `/ws/new` to create one. The first message must be `hello`. After it, `/ws/new` accepts only `create` and `/ws/<code>` accepts only `join`, whose `code` must equal the one in the address; anything else is a `bad-message`. Any other first message is answered with `error bad-message` and the socket is closed. A message longer than 4096 characters is rejected as `bad-message`.
+A client opens `wss://<server>/ws/<code>` for an existing room, or `/ws/new` to create one. The first message must be `hello`. The next message must be `create` on `/ws/new`, or `join` on `/ws/<code>` with a `code` equal to the one in the address. Once seated, a socket accepts only `move` and `leave`. Any other message is a `bad-message`: before the socket is seated it is answered with `error bad-message` and the socket is closed, after that only the error is sent. A message longer than 4096 characters is rejected as `bad-message`.
 
 ## Client to server
 
@@ -45,7 +45,7 @@ Error codes: `unknown-room` (no such code, or expired), `room-full` (both seats 
 
 ## Seat ownership
 
-A closed socket is a disconnection, not a forfeit: the other player gets `opponent {connected: false}` and the seat stays bound to its token, so the player can return with `hello` and `join`. Until epic 2.5 adds the 60 s limit, a disconnected player has no time limit.
+A closed socket is a disconnection, not a forfeit: the other player gets `opponent {connected: false}` and the seat stays bound to its token, so the player can return with `hello` and `join`. There is no separate disconnection limit until epic 2.5 adds the 60 s rule, but the room lifetimes below still apply: a room that expired or was deleted cannot be rejoined, so a creator who disconnects from a waiting room cannot return after 15 minutes.
 
 A seat is bound to the `token` of the player who took it. A connection that presents the same token for the same room takes over that seat (a second tab replaces the first); any other token gets `room-full`. The token is a secret known only to its browser: the server never sends it to the other player. In epic 2.1 the token is only a string; epic 2.3 makes it the server-recognised identifier (cookie plus this token, for wrapped apps on another origin).
 
@@ -57,7 +57,7 @@ A seat is bound to the `token` of the player who took it. A connection that pres
 
 - A room waiting for a second player expires after 15 minutes: later `join` gets `unknown-room`.
 - A room in play lasts until the match ends (timers and disconnections: epic 2.5).
-- A finished room is deleted 10 minutes after the match ends, which lets a player who reconnects see the result. The game record is written when the match ends and stays; how long records are kept is decided in epic 2.7.
+- A finished room is deleted 10 minutes after the match ends, which lets a player who reconnects see the result. The game record is kept only in the room's stored state, so it is deleted with the room; keeping records beyond the room is epic 2.7.
 
 ## Later
 

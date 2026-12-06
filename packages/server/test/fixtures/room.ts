@@ -10,7 +10,7 @@ export const STRANGER = '00000000000000000000000000000003';
 
 export const messageTypesAtJoin = [
   [0, ['room', 'opponent', 'state']],
-  [1, ['room', 'state']],
+  [1, ['room', 'opponent', 'state']],
 ] as const;
 
 export const rejectedMoves = [
@@ -19,6 +19,8 @@ export const rejectedMoves = [
   ['the other player, on their turn', 'other', 'legal', 'not-your-turn'],
 ] as const;
 
+export const creatorOnline = [[true], [false]] as const;
+
 export const forfeits = [
   [0, 1],
   [1, 0],
@@ -26,7 +28,6 @@ export const forfeits = [
 
 export const CODE_PATTERN = /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6}$/;
 export const SHORT_TTL = { WAITING_TTL_MS: '300', FINISHED_TTL_MS: '300' };
-export const TTL_PAUSE_MS = 900;
 
 export const refusedFirstMessages = [
   ['a create message', { type: 'create', boardSize: '2x2' }],

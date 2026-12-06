@@ -128,7 +128,9 @@ export class Room extends DurableObject<Env> {
     const room = await this.load();
     if (
       room !== null &&
-      (room.status === 'waiting' || room.status === 'ended')
+      (room.status === 'waiting' ||
+        room.status === 'ended' ||
+        room.status === 'closed')
     ) {
       await this.wipe();
     }

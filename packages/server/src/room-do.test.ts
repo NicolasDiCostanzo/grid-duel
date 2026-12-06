@@ -5,13 +5,11 @@ import {
   SHORT_TTL,
   STRANGER,
   TOKENS,
-  TTL_PAUSE_MS,
   plainRequests,
   refusedFirstMessages,
   wrongModeMessages,
 } from '../test/fixtures/room';
 import {
-  pause,
   quiet,
   startServer,
   until,
@@ -260,7 +258,6 @@ describe('room lifetime', () => {
 
   it('expires a room that nobody joined', async () => {
     const { client, code } = await host(server);
-    await pause(TTL_PAUSE_MS);
     await client.closed;
     const late = await guest(server, code);
     expect(await late.waitFor(isType('error'))).toEqual({
@@ -272,12 +269,9 @@ describe('room lifetime', () => {
   it('deletes a finished room after the grace period', async () => {
     const { host: first, guest: second, code } = await startMatch(server);
     await playToEnd([first, second]);
-    const mark = first.log.length;
     expect(first.isClosed()).toBe(false);
 
-    await pause(TTL_PAUSE_MS);
     await first.closed;
-    expect(mark).toBeGreaterThan(0);
     const late = await guest(server, code, STRANGER);
     expect(await late.waitFor(isType('error'))).toEqual({
       type: 'error',
@@ -287,7 +281,8 @@ describe('room lifetime', () => {
 
   it('keeps a match in progress after the waiting period', async () => {
     const { host: first, code } = await startMatch(server);
-    await pause(TTL_PAUSE_MS);
+    const sentinel = await host(server);
+    await sentinel.client.closed;
     expect(first.isClosed()).toBe(false);
     const back = await guest(server, code, TOKENS[1]);
     expect(await back.waitFor(isType('room'))).toMatchObject({
