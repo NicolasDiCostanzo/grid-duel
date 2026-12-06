@@ -1,6 +1,7 @@
 ---
 import '@game/client/src/styles/tokens.css';
 import '@game/client/src/styles/base.css';
+import { verificationTags } from '../content/verification';
 import { t } from '../i18n';
 
 interface Props {
@@ -14,6 +15,7 @@ const name = t('game.product.name');
 const fullTitle = title.includes(name) ? title : `${title} | ${name}`;
 const canonical = new URL(Astro.url.pathname, Astro.site).href;
 const image = new URL('/og.png', Astro.site).href;
+const verification = verificationTags(process.env);
 ---
 
 <!doctype html>
@@ -37,6 +39,7 @@ const image = new URL('/og.png', Astro.site).href;
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content={t('meta.ogImageAlt', { name })} />
     <meta name="twitter:card" content="summary_large_image" />
+    {verification.map((tag) => <meta name={tag.name} content={tag.content} />)}
     <slot name="head" />
   </head>
   <body>
