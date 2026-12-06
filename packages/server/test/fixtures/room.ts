@@ -27,7 +27,7 @@ export const forfeits = [
 ] as const;
 
 export const CODE_PATTERN = /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6}$/;
-export const SHORT_TTL = { WAITING_TTL_MS: '300', FINISHED_TTL_MS: '300' };
+export const SHORT_TTL = { WAITING_TTL_MS: '300', FINISHED_TTL_MS: '1000' };
 
 export const refusedFirstMessages = [
   ['a create message', { type: 'create', boardSize: '2x2' }],

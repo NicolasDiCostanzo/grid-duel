@@ -53,7 +53,7 @@ export class Room extends DurableObject<Env> {
     if (code === null || (mode !== 'create' && mode !== 'join')) {
       throw new Error('The room was reached without the Worker headers');
     }
-    if (mode === 'create' && (await this.stored()) !== undefined) {
+    if (mode === 'create' && (await this.load()) !== null) {
       return new Response('Code taken', { status: CONFLICT });
     }
     const { 0: client, 1: server } = new WebSocketPair();
@@ -128,9 +128,7 @@ export class Room extends DurableObject<Env> {
     const room = await this.load();
     if (
       room !== null &&
-      (room.status === 'waiting' ||
-        room.status === 'ended' ||
-        room.status === 'closed')
+      (room.status === 'waiting' || room.status === 'ended')
     ) {
       await this.wipe();
     }
@@ -142,7 +140,7 @@ export class Room extends DurableObject<Env> {
     token: string,
     message: Extract<ClientMessage, { type: 'create' }>,
   ): Promise<void> {
-    if ((await this.stored()) !== undefined) {
+    if ((await this.load()) !== null) {
       return this.refuse(socket, attachment, 'room-full');
     }
     const { room, outputs } = createRoom({
@@ -185,7 +183,7 @@ export class Room extends DurableObject<Env> {
   ): Promise<void> {
     const room = await this.load();
     if (room === null) {
-      throw new Error('A seated socket has no room');
+      return this.refuse(socket, this.attachment(socket), 'unknown-room');
     }
     const result = step(room, token, input);
     await this.commit(result.room, room.status);
@@ -247,6 +245,10 @@ export class Room extends DurableObject<Env> {
       return null;
     }
     const room = restoreRoom(stored, ENGINE_VERSION);
+    if (room.status === 'closed') {
+      await this.ctx.storage.deleteAll();
+      return null;
+    }
     const online = (seat: 0 | 1) => {
       const token = room.tokens[seat];
       return token !== null && this.socketsOf(token, excluded).length > 0;
