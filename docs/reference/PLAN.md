@@ -86,7 +86,7 @@ Goal: own the "play flockade online / multiplayer / with friends / against a bot
 - Client: tests for the board and hand; an end-to-end test of a full solo match.
 - Server: tests for join, leave, reconnect and timeout, and for rejection of illegal moves.
 - Observability: analytics events (match started, finished, abandoned, mode), error tracking, uptime check, budget alert on hosting.
-- Data retention: finished rooms deleted within days; game records kept; "reset my identity" deletes the player's record and unlinks their games.
+- Data retention: finished rooms deleted shortly after the match ends (a grace period of minutes); game records kept; "reset my identity" deletes the player's record and unlinks their games.
 - Deploys never change rules while games are in progress.
 - Public changelog and a feedback channel (one-field form or Discord).
 - Accessibility: keyboard play, screen-reader labels, no meaning carried by colour or sound alone.

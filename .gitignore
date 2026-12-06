@@ -8,3 +8,4 @@ playwright-report
 *.log*
 CLAUDE.md
 CLAUDE.md.bak
+.wrangler/
