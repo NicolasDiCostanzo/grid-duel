@@ -21,7 +21,7 @@ The game follows the original Flockade rules as documented on the Cult of the La
 These hold for the whole project. Each has a reason so you can apply it to cases not listed.
 
 - **Original branding.** The product name, domain, piece names, blessing names, illustrations, sounds and texts are ours, because names and art are protected even though mechanics are not. The words "Flockade" and "Cult of the Lamb" appear only in factual descriptive sentences on content pages (see §7), with a visible "not affiliated with Massive Monster or Devolver Digital" line.
-- **No account, pseudonymous identity.** Each browser gets an anonymous identifier on first visit, kept in the browser (localStorage and, once a server exists, a long-lived cookie set by the server, because Safari can evict localStorage after 7 days without a visit). No email, no password, no third-party login. Accounts may come later (§11, step 7), so game history must be attached to that identifier in a way that lets several identifiers be merged into one account without rewriting history. The server also accepts the identifier as a token carried in the protocol, not only as a cookie, so that wrapped apps (§11, step 8), which run from another origin, can play.
+- **No account, pseudonymous identity.** Each browser gets an anonymous identifier on first visit, kept in its localStorage. No email, no password, no third-party login. In multiplayer the browser sends the identifier as a token in the first message, and it binds a seat in a room. The server keeps nothing about a player beyond the life of the room, and finished games are stored without any link to a player (§8). If the browser erases its storage (Safari can after 7 days without a visit), the player simply gets a new identifier. No server-set cookie. Durable per-player data (report and block lists, history, accounts) is introduced only by the step that needs it (§11, steps 5 and 7), together with its privacy notice update. Because the token travels in the protocol, wrapped apps (§11, step 8), which run from another origin, can play.
 - **Fair online play.** In multiplayer the server decides: random draws happen server-side and a client cannot alter the game state on its own. Every game can be replayed from a recorded seed.
 - **Pieces are distinguishable by shape, not only colour.** Colour-blind players and small cells on mobile both need this. It also constrains the future illustration brief.
 - **Everything the player sees is a placeholder until decided.** No name has been chosen: not the product name, not the pieces, effects or categories (§13). No visual direction has been chosen either: the first release uses simple placeholder shapes, sounds and colours. Both must be trivial to replace later:
@@ -86,7 +86,7 @@ Goal: own the "play flockade online / multiplayer / with friends / against a bot
 - Client: tests for the board and hand; an end-to-end test of a full solo match.
 - Server: tests for join, leave, reconnect and timeout, and for rejection of illegal moves.
 - Observability: analytics events (match started, finished, abandoned, mode), error tracking, uptime check, budget alert on hosting.
-- Data retention: finished rooms deleted shortly after the match ends (a grace period of minutes); game records kept; "reset my identity" deletes the player's record and unlinks their games.
+- Data retention: finished rooms deleted shortly after the match ends (a grace period of minutes); game records kept without any player identifier; "reset my identity" creates a new identifier in the browser, and there is nothing to delete on the server until step 5 or 7 adds per-player data.
 - Deploys never change rules while games are in progress.
 - Public changelog and a feedback channel (one-field form or Discord).
 - Accessibility: keyboard play, screen-reader labels, no meaning carried by colour or sound alone.
@@ -130,7 +130,7 @@ Done when: the engine implements every rule, piece and effect from the wiki (wit
 Done when: home, rules and FAQ exist in English with schema, sitemap and OG image; non-affiliation line present; site registered in Search Console and Bing; privacy notice and identity reset exist.
 
 **Step 2: rooms and friend code**
-Done when: a room can be created and joined by code; a full match plays between two browsers with the server in control of the game; a disconnected player returns to their game; timers, forfeits, rate limits, nickname filter and emotes work; players and results are stored; legal pages published. Soft launch to friends.
+Done when: a room can be created and joined by code; a full match plays between two browsers with the server in control of the game; a disconnected player returns to their game; timers, forfeits, rate limits, nickname filter and emotes work; finished games are stored as anonymous records; legal pages published. Soft launch to friends.
 
 **Step 3: duel-phase feel and onboarding**
 Done when: duel animations (hit-stop, shake, slow motion) and one sound per blessing family exist; interactive tutorial (90 s, covering placement, a duel and a blessing) and rematch button exist; shareable result card is generated at match end.
@@ -145,7 +145,7 @@ Done when: strangers can be matched without sharing a code; abandons and idle ro
 Done when: the game, the tutorial and the content pages exist in English, French, Spanish and German, with a language switcher, `hreflang` and per-locale sitemaps; a native or fluent reviewer has checked each language's game vocabulary (the piece, blessing and Shepherd names in particular); the final names from §13 are in place in every locale.
 
 **Step 7: optional accounts**
-Done when: a player can claim their history with a magic link; several browser identities merge under one account; the anonymous path still works unchanged.
+Done when: finished games are linked to the browser identifier from this step on (stated in the privacy notice); a player can claim that history with a magic link; several browser identities merge under one account; the anonymous path still works unchanged.
 
 **Step 8 (optional): Android app**
 Done when: an Android app (a shell around the web app) is submitted to Google Play; the licensing for the store is settled; solo works offline in the app; the game in the browser is unchanged. iOS and Steam are out of scope.

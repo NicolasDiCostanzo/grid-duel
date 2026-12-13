@@ -89,7 +89,7 @@ Players can protect themselves in the social features that exist: nicknames and 
 ### Behaviours (target for tests)
 - Block: a player can block an opponent identifier so they are never matched with it again, and can mute their emotes in a match. Stored against the blocker's identifier only.
 - Report: a player can report an opponent (nickname or emote abuse) with a reason from a fixed list; the report stores the identifiers and the game record reference and nothing else. How reports reach the operator is decided with the user (a daily list, an email, a Discord message).
-- Reports and blocks follow the data retention and reset-identity rules from step 2.
+- Reports and blocks are the first durable data tied to an identifier. This epic defines their retention, deletes them when the identifier is reset (adding the server call to the reset button), and updates the privacy notice.
 - The privacy notice is updated for what is stored; the user approves it.
 - No free-text chat is added.
 

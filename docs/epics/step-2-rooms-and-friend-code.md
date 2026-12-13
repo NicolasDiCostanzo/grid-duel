@@ -17,7 +17,7 @@ Decide and document the multiplayer protocol, and prove the chosen server platfo
 - A protocol document (in `docs/` or `README.md`, as decided in the plan) describes every message between client and server: create room, join with code, state updates as per-player views, move submission, errors, reconnect, forfeit. Messages are validated once at the boundary into typed shapes.
 - The server owns the game: random draws happen server-side from a recorded seed, and a client cannot change the state on its own (PLAN section 2).
 - Spike: one room on the chosen platform (Cloudflare Durable Objects per PLAN section 4) that accepts two WebSocket connections and echoes a message between them, runnable locally. If the platform proves awkward, report it and propose the alternative from PLAN section 4 (Node WebSocket server) instead of switching silently.
-- Pending decisions listed for the user: room code format, room lifetime, how a client proves it is the player who created or joined a seat (ties to the identity cookie, 2.3).
+- Pending decisions listed for the user: room code format, room lifetime, how a client proves it is the player who created or joined a seat (ties to the identifier token, 2.3).
 
 ### Done when
 The protocol document is approved by the user and the spike runs locally with a test for the two-connection exchange. `npm test` passes.
@@ -55,24 +55,23 @@ Timers and reconnect (2.5), persistence beyond the live room (2.7), client UI (2
 ## Epic 2.3: Server-side anonymous identity
 
 Project: grid-duel, a free two-player web board game inspired by Flockade. Roadmap step 2, epic 2.3 of 8.
-Read first: CLAUDE.md, docs/reference/PLAN.md (sections 2, 8, 10), RULES.md, the existing identifier module from step 1b.
-Depends on: 2.1. Present a plan for this epic and wait for validation before coding. Privacy items (PLAN section 10) need the user's agreement.
+Read first: CLAUDE.md, docs/reference/PLAN.md (sections 2, 8, 10), RULES.md, docs/protocol.md.
+Depends on: 2.2. Privacy items (PLAN section 10) need the user's agreement. Decision recorded: the server keeps no player data and sets no cookie (PLAN section 2); epic 2.2 already implemented the token and the seat binding, so this epic only closes the documentation.
 
 ### Goal
-The server recognises a browser by its anonymous identifier, kept in local storage and in a long-lived server-set cookie.
+The server accepts the anonymous identifier as a seat token and keeps nothing about the player beyond the room.
 
-### Behaviours (target for tests)
-- The server sets a long-lived cookie with the identifier (HttpOnly, Secure, SameSite as appropriate; verify the current browser rules in the documentation) because Safari can evict local storage after 7 days without a visit (PLAN section 2). If the cookie and local storage disagree, the rule for which wins is decided in the plan.
-- The identifier is also accepted as a token carried in the protocol messages, not only as a cookie, because wrapped apps (roadmap step 8) run from another origin where a server-set cookie is likely to be blocked as third-party (to verify when step 8 starts). The cookie stays the default for the browser.
-- A seat in a room is bound to the identifier, so a disconnected player can come back (2.5) and nobody else can take the seat.
-- Game history is attached to the identifier through a link that lets several identifiers be merged into one account later (step 7) without rewriting history.
-- "Reset my identity" (from step 1b) now also deletes the player's server record and unlinks their games, as PLAN section 8 requires.
+### Behaviours (target for checks)
+- The identifier is carried as a token in `hello` and validated once at the boundary (32 lowercase hexadecimal characters); no cookie is set or read, so wrapped apps (roadmap step 8) on another origin work the same way. Tested in 2.1 and 2.2.
+- A seat in a room is bound to the identifier, so a disconnected player can come back (2.5) and nobody else can take the seat. Tested in 2.2.
+- "Reset my identity" (from step 1b) stays in the browser: there is no server record to delete.
+- The protocol document and the README state what the server holds about a player (the identifier, for the life of the room, deleted shortly after the match ends) and what it does not (no cookie, no history, no player record). The user approves the wording.
 
 ### Done when
-Tests cover cookie creation and reuse, mismatch handling, seat binding and reset. `npm test` passes.
+The documentation is approved by the user. `npm test` still passes.
 
 ### Out of scope
-Accounts and magic links (step 7).
+Accounts and magic links (step 7); report and block lists (step 5), the first durable per-identifier data.
 
 ---
 
@@ -157,23 +156,22 @@ Report and block (step 5).
 
 Project: grid-duel, a free two-player web board game inspired by Flockade. Roadmap step 2, epic 2.7 of 8.
 Read first: CLAUDE.md, docs/reference/PLAN.md (sections 2, 8, 10), RULES.md.
-Depends on: 2.2, 2.3. Present a plan for this epic and wait for validation before coding.
+Depends on: 2.2. Present a plan for this epic and wait for validation before coding.
 
 ### Goal
-Players and results are stored, and old data is removed according to the retention rule.
+Finished games are stored anonymously, and old data is removed according to the retention rule.
 
 ### Behaviours (target for tests)
-- Storage choice between D1 and KV (PLAN section 4) made in the plan with its reason; verify limits and pricing in the official documentation and ask before anything that costs money.
-- Stored: player record (anonymous identifier, optional nickname, timestamps), finished game records (seed, board size, moves, engine version, result, timeout or forfeit flags) linked to identifiers.
+- Storage choice between D1 and KV (PLAN section 4) made in the plan with its reason: the data is one write-once row per match with no relations, so KV is possible, while D1 helps queries for balance analysis. Verify limits and pricing in the official documentation (D1's free plan: 5 million rows read and 100,000 rows written per day, queries failing once a limit is passed) and ask before anything that costs money.
+- Stored: finished game records (seed, board size, moves, engine version, result, timeout or forfeit flags) with no identifier and no nickname.
 - Finished rooms are deleted shortly after the match ends (10-minute grace period, see the protocol document); game records are kept, and their retention period is decided with the user.
-- Reset identity deletes the player's record and unlinks their games (consistent with 2.3).
 - A replay check: any stored record can be replayed to the same result.
 
 ### Done when
-Tests cover writes, retention deletion, identity reset and replay of a stored record. `npm test` passes.
+Tests cover writes, retention deletion and replay of a stored record. `npm test` passes.
 
 ### Out of scope
-Analytics (step 4), accounts (step 7).
+Analytics (step 4), per-player data and accounts (steps 5 and 7).
 
 ---
 
@@ -187,7 +185,7 @@ Depends on: 2.1 to 2.7. Present a plan for this epic and wait for validation bef
 The legal pages exist and friends can be invited.
 
 ### Behaviours (target for checks)
-- Update the privacy notice for the server (cookie, stored data, retention, reset).
+- Update the privacy notice for the server: the identifier is sent to the server and kept only for the life of a room, finished games are stored as anonymous records, retention, no cookie, and the reset button stays in the browser.
 - Publisher identification page required by the French LCEN: verify the current wording and whether an individual may name the host instead of themselves; the user supplies the facts.
 - Terms of use and a contact address, drafted for the user to approve. State that a lawyer should review them.
 - CONTRIBUTING.md present, published only after the copyright holder and contributor agreement are decided (PLAN sections 2 and 10, epic 8.1); repository description and topics set on GitHub (the user does the GitHub settings).
