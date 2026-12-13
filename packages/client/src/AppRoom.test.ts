@@ -1,0 +1,142 @@
+import { flushPromises, mount } from '@vue/test-utils';
+import { describe, expect, it } from 'vitest';
+import {
+  CODE,
+  SERVER,
+  TOKEN,
+  roomMessage,
+  stateMessage,
+} from '../test/fixtures/roomMatch';
+import {
+  SHARE_URL,
+  roomErrorTexts,
+  transientErrorTexts,
+} from '../test/fixtures/roomScreens';
+import { hardRollouts } from '../test/fixtures/solo';
+import { FakeSocket } from '../test/helpers/socket';
+import App from './App.vue';
+import { createAppI18n } from './i18n';
+import { createInlineBotRunner } from './solo/runners';
+
+const options = {
+  runner: createInlineBotRunner({ hardRollouts }),
+  wait: () => Promise.resolve(),
+  delay: () => 0,
+};
+
+const mountRoomApp = (joinCode: string | null = null) => {
+  const sockets: FakeSocket[] = [];
+  const wrapper = mount(App, {
+    props: {
+      options,
+      room: {
+        serverUrl: SERVER,
+        token: TOKEN,
+        shareUrl: SHARE_URL,
+        joinCode,
+        createSocket: () => {
+          const socket = new FakeSocket();
+          sockets.push(socket);
+          return socket;
+        },
+      },
+    },
+    global: { plugins: [createAppI18n()] },
+  });
+  return { wrapper, sockets };
+};
+
+type Mounted = ReturnType<typeof mountRoomApp>;
+
+const clickButton = async (wrapper: Mounted['wrapper'], text: string) => {
+  const button = wrapper.findAll('button').find((b) => b.text() === text);
+  if (button === undefined) {
+    throw new Error(`No button "${text}"`);
+  }
+  await button.trigger('click');
+  await flushPromises();
+};
+
+const createRoom = async ({ wrapper, sockets }: Mounted) => {
+  await clickButton(wrapper, 'Play a friend');
+  await wrapper.get('form.friend__create').trigger('submit');
+  const socket = sockets[0] as FakeSocket;
+  socket.open();
+  return socket;
+};
+
+const startPlaying = async (mounted: Mounted) => {
+  const socket = await createRoom(mounted);
+  socket.receive(roomMessage(0, 'playing'));
+  socket.receive(stateMessage(0));
+  await flushPromises();
+  return socket;
+};
+
+describe('App with a server', () => {
+  it('does not offer a friend match without a server address', () => {
+    const wrapper = mount(App, {
+      props: { options },
+      global: { plugins: [createAppI18n()] },
+    });
+    expect(wrapper.text()).not.toContain('Play a friend');
+  });
+
+  it('opens the join screen with the code of a join link, without joining', () => {
+    const { wrapper, sockets } = mountRoomApp(CODE);
+    expect(
+      (wrapper.get('input[name="code"]').element as HTMLInputElement).value,
+    ).toBe(CODE);
+    expect(sockets).toHaveLength(0);
+  });
+
+  it('plays a friend match from the waiting room to the result', async () => {
+    const mounted = mountRoomApp();
+    const socket = await createRoom(mounted);
+    socket.receive(roomMessage(0));
+    await flushPromises();
+    expect(mounted.wrapper.text()).toContain('Waiting for your friend');
+    expect(mounted.wrapper.text()).toContain(CODE);
+    expect(mounted.wrapper.text()).toContain(`${SHARE_URL}?join=${CODE}`);
+
+    socket.receive(roomMessage(0, 'playing'));
+    socket.receive(stateMessage(0));
+    await flushPromises();
+    expect(mounted.wrapper.text()).toContain('Round 1');
+    expect(mounted.wrapper.text()).toContain('Your board');
+
+    socket.receive({ type: 'ended', winner: 0, reason: 'result' });
+    await flushPromises();
+    expect(mounted.wrapper.get('h1').text()).toBe('Match over');
+    expect(mounted.wrapper.text()).toContain('You win the match.');
+    expect(
+      mounted.wrapper.findAll('button').map((button) => button.text()),
+    ).toEqual(['Back to menu']);
+  });
+
+  it.each(roomErrorTexts.slice(0, 2))(
+    'explains the error %s and goes back to the menu',
+    async (code, text) => {
+      const mounted = mountRoomApp();
+      const socket = await createRoom(mounted);
+      socket.receive({ type: 'error', code });
+      await flushPromises();
+      expect(mounted.wrapper.text()).toContain(text);
+
+      await clickButton(mounted.wrapper, 'Back to menu');
+      expect(mounted.wrapper.text()).toContain('Board size');
+    },
+  );
+
+  it.each(transientErrorTexts)(
+    'shows the refused move (%s) and keeps the match on screen',
+    async (code, text) => {
+      const mounted = mountRoomApp();
+      const socket = await startPlaying(mounted);
+      socket.receive({ type: 'error', code });
+      await flushPromises();
+      expect(mounted.wrapper.get('[role="alert"]').text()).toBe(text);
+      expect(mounted.wrapper.text()).toContain('Your board');
+    },
+  );
+});

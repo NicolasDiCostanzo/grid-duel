@@ -8,3 +8,10 @@ export function webSocketUrl(serverUrl: string, path: string): string {
   url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
   return url.toString();
 }
+
+export function joinLink(shareUrl: string, code: string): string {
+  const url = new URL(shareUrl);
+  url.search = '';
+  url.searchParams.set('join', code);
+  return url.toString();
+}

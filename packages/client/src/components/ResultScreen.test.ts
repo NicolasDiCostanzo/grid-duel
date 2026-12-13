@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { forfeitTexts } from '../../test/fixtures/roomScreens';
 import { mountWithI18n } from '../../test/helpers/mount';
 import ResultScreen from './ResultScreen.vue';
 
@@ -26,5 +27,26 @@ describe('ResultScreen', () => {
     await settings?.trigger('click');
     expect(wrapper.emitted('again')).toHaveLength(1);
     expect(wrapper.emitted('settings')).toHaveLength(1);
+  });
+
+  it.each(forfeitTexts)('says a forfeit is %s', (outcome, text) => {
+    const wrapper = mountWithI18n(ResultScreen, {
+      props: { result: { outcome, wins: [1, 1], reason: 'forfeit' } },
+    });
+    expect(wrapper.text()).toContain(text);
+  });
+
+  it('only offers to go back to the menu when there is no rematch', async () => {
+    const wrapper = mountWithI18n(ResultScreen, {
+      props: {
+        result: { outcome: 'won', wins: [2, 0], reason: 'result' },
+        rematch: false,
+      },
+    });
+    expect(wrapper.findAll('button').map((button) => button.text())).toEqual([
+      'Back to menu',
+    ]);
+    await wrapper.get('button').trigger('click');
+    expect(wrapper.emitted('menu')).toHaveLength(1);
   });
 });

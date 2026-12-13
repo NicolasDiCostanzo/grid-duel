@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { opponentStates } from '../../test/fixtures/roomScreens';
 import { mountWithI18n } from '../../test/helpers/mount';
 import { humanView } from '../../test/helpers/views';
 import MatchScreen from './MatchScreen.vue';
@@ -131,4 +132,16 @@ describe('MatchScreen', () => {
       expect(cell.classes()).toEqual(['cell']);
     }
   });
+
+  it.each(opponentStates)(
+    'says the opponent is disconnected only when they are (%s)',
+    (opponentConnected, shown) => {
+      const wrapper = mountWithI18n(MatchScreen, {
+        props: { view: humanView({}), thinking: false, opponentConnected },
+      });
+      expect(wrapper.text().includes('Your opponent is disconnected.')).toBe(
+        shown,
+      );
+    },
+  );
 });

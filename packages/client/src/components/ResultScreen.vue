@@ -2,9 +2,12 @@
 import { useI18n } from 'vue-i18n';
 import type { MatchResult } from '../solo/useSoloMatch';
 
-const { result } = defineProps<{ result: MatchResult }>();
+const { result, rematch = true } = defineProps<{
+  result: MatchResult & { reason?: 'result' | 'forfeit' };
+  rematch?: boolean;
+}>();
 
-const emit = defineEmits<{ again: []; settings: [] }>();
+const emit = defineEmits<{ again: []; settings: []; menu: [] }>();
 
 const { t } = useI18n();
 </script>
@@ -13,19 +16,30 @@ const { t } = useI18n();
   <section class="result">
     <h1 class="result__title">{{ t('result.title') }}</h1>
     <p class="result__outcome" :class="`result__outcome--${result.outcome}`">
-      {{ t(`result.${result.outcome}`) }}
+      {{
+        t(
+          result.reason === 'forfeit'
+            ? `result.${result.outcome}Forfeit`
+            : `result.${result.outcome}`,
+        )
+      }}
     </p>
     <p>
       {{
         t('result.rounds', { you: result.wins[0], opponent: result.wins[1] })
       }}
     </p>
-    <div class="result__actions">
+    <div v-if="rematch" class="result__actions">
       <button type="button" class="result__again" @click="emit('again')">
         {{ t('result.again') }}
       </button>
       <button type="button" class="result__settings" @click="emit('settings')">
         {{ t('result.settings') }}
+      </button>
+    </div>
+    <div v-else class="result__actions">
+      <button type="button" class="result__settings" @click="emit('menu')">
+        {{ t('result.menu') }}
       </button>
     </div>
   </section>

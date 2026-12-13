@@ -9,9 +9,14 @@ import BoardGrid from './BoardGrid.vue';
 import OfferTray from './OfferTray.vue';
 import ScoreBar from './ScoreBar.vue';
 
-const { view, thinking } = defineProps<{
+const {
+  view,
+  thinking,
+  opponentConnected = null,
+} = defineProps<{
   view: GameView;
   thinking: boolean;
+  opponentConnected?: boolean | null;
 }>();
 
 const emit = defineEmits<{ play: [move: Move] }>();
@@ -67,6 +72,9 @@ function choose(cell: Cell): void {
 <template>
   <div class="match">
     <ScoreBar :round="view.results.length + 1" :wins="wins" />
+    <p v-if="opponentConnected === false" class="match__away" role="status">
+      {{ t('match.opponentAway') }}
+    </p>
     <p class="match__status" aria-live="polite">{{ status }}</p>
     <div class="match__boards">
       <BoardGrid
@@ -113,6 +121,12 @@ function choose(cell: Cell): void {
   margin: 0;
   color: var(--color-muted);
   font-size: var(--font-size-small);
+}
+
+.match__away {
+  margin: 0;
+  color: var(--color-loss);
+  font-weight: 700;
 }
 
 .match__status {
