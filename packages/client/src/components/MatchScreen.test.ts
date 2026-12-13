@@ -26,6 +26,11 @@ describe('MatchScreen', () => {
     expect(wrapper.findAll('.offer__piece')).toHaveLength(3);
   });
 
+  it('shows the rounds won by the player first when seated second', () => {
+    const wrapper = mountMatch({ player: 1, wins: [0, 2], results: [1, 1] });
+    expect(wrapper.text()).toContain('Rounds won: you 2, opponent 0');
+  });
+
   it('asks the player to choose a piece first', () => {
     expect(mountMatch({ offer: ['r0', 'r1', 'r2'] }).text()).toContain(
       'Your turn: choose a piece, then a square.',

@@ -2,6 +2,7 @@
 import { getPiece, type GameView, type Move } from '@game/engine';
 import { computed, shallowRef } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { orient } from '../match/summary';
 import { pieceLabel } from '../i18n/pieces';
 import type { Cell } from '../types';
 import BoardGrid from './BoardGrid.vue';
@@ -52,7 +53,7 @@ const status = computed(() => {
   return canPlay.value ? t('match.yourTurn') : '';
 });
 
-const wins = computed(() => view.wins);
+const wins = computed(() => orient(view.wins, view.player));
 
 function choose(cell: Cell): void {
   if (selected.value === null) {

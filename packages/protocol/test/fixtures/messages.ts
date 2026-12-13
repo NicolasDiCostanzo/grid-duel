@@ -89,3 +89,11 @@ export const hiddenFields = [
   ['full offer list', { offers: [[], []] }],
   ['seed', { seed: '0123456789abcdef0123456789abcdef' }],
 ] as const;
+
+export const roomCodes = [
+  ['a lowercase code', 'abc234', 'ABC234'],
+  ['an uppercase code', 'ABC234', 'ABC234'],
+  ['a short code', 'ABC23', null],
+  ['an ambiguous character', 'ABC230', null],
+  ['an empty string', '', null],
+] as const;

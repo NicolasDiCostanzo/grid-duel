@@ -9,16 +9,13 @@ import {
   type Move,
 } from '@game/engine';
 import { computed, shallowRef } from 'vue';
+import { roundSummary, type RoundSummary } from '../match/summary';
 import { thinkingDelay, type BotLevel } from './bots';
 import type { BotRunner } from './runners';
 
 export type Settings = { boardSize: BoardSize; level: BotLevel };
 
-export type RoundSummary = {
-  round: number;
-  outcome: 'won' | 'lost' | 'drawn';
-  points: readonly [you: number, opponent: number];
-};
+export type { RoundSummary } from '../match/summary';
 
 export type MatchResult = {
   outcome: 'won' | 'lost';
@@ -88,16 +85,7 @@ export function useSoloMatch(options: SoloMatchOptions) {
     game.value = outcome.state;
     const ended = outcome.events.find((event) => event.type === 'round-ended');
     if (ended?.type === 'round-ended') {
-      summary.value = {
-        round: outcome.state.results.length,
-        outcome:
-          ended.winner === 'draw'
-            ? 'drawn'
-            : ended.winner === HUMAN
-              ? 'won'
-              : 'lost',
-        points: [ended.points[HUMAN], ended.points[BOT]],
-      };
+      summary.value = roundSummary(ended, HUMAN, outcome.state.results.length);
     }
   }
 

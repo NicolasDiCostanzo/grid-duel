@@ -117,6 +117,7 @@ A match survives slow and disconnected players with clear rules.
 - A disconnected player who comes back within the limit resumes their game with the current view.
 - Timeouts and forfeits are part of the game record.
 - The time source is injected so tests run without waiting.
+- The round summary of epic 2.4 blocks the board until dismissed, and the server does not wait for it: with the timer running, a player could burn timeouts while reading it. Make the summary non-blocking, or start the clock when it closes.
 
 ### Open question (ask the user)
 "Auto-pass" has no meaning during placement, since a board must be filled. Proposed default: on timeout the server plays a random legal move for that player.
