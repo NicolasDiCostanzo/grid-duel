@@ -52,6 +52,14 @@ function leave(): void {
     :code="match.code.value"
     :link="joinLink(room.shareUrl, match.code.value)"
   />
+  <button
+    v-if="match.phase.value === 'connecting' || match.phase.value === 'waiting'"
+    type="button"
+    class="flow__leave"
+    @click="leave"
+  >
+    {{ t('room.menu') }}
+  </button>
   <ResultScreen
     v-else-if="match.phase.value === 'over' && match.result.value"
     :result="match.result.value"
@@ -89,5 +97,15 @@ function leave(): void {
   margin: 0;
   color: var(--color-loss);
   font-weight: 700;
+}
+
+.flow__leave {
+  justify-self: start;
+  min-block-size: var(--size-touch);
+  padding: var(--space-2) var(--space-5);
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius-2);
+  background: var(--color-surface);
+  cursor: pointer;
 }
 </style>

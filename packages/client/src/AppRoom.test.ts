@@ -129,6 +129,22 @@ describe('App with a server', () => {
     },
   );
 
+  it.each([
+    ['connecting', []],
+    ['waiting', [roomMessage(0)]],
+  ] as const)(
+    'leaves the room and goes back to the menu while %s',
+    async (_phase, messages) => {
+      const mounted = mountRoomApp();
+      const socket = await createRoom(mounted);
+      messages.forEach((message) => socket.receive(message));
+      await flushPromises();
+      await clickButton(mounted.wrapper, 'Back to menu');
+      expect(socket.closed).toBe(true);
+      expect(mounted.wrapper.text()).toContain('Board size');
+    },
+  );
+
   it.each(roomErrorTexts.slice(0, 2))(
     'explains the error %s and goes back to the menu',
     async (code, text) => {
