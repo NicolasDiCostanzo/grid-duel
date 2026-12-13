@@ -56,6 +56,7 @@ export function useRoomMatch(options: RoomMatchOptions) {
 
   const phase = computed(() => {
     if (result.value !== null) return 'over';
+    if (connection.value === 'error') return 'error';
     if (summary.value !== null) return 'round-end';
     return connection.value;
   });

@@ -5,7 +5,8 @@ export const joinCodeFrom = (search: string): string | null =>
 
 export function webSocketUrl(serverUrl: string, path: string): string {
   const url = new URL(path, serverUrl);
-  url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+  url.protocol =
+    { 'https:': 'wss:', 'http:': 'ws:' }[url.protocol] ?? url.protocol;
   return url.toString();
 }
 

@@ -114,6 +114,21 @@ describe('App with a server', () => {
     ).toEqual(['Back to menu']);
   });
 
+  it.each([
+    [0, 'Your turn: choose a piece, then a square.'],
+    [1, 'The opponent is choosing.'],
+  ] as const)(
+    'when %s is to play, the status reads "%s"',
+    async (turn, text) => {
+      const mounted = mountRoomApp();
+      const socket = await createRoom(mounted);
+      socket.receive(roomMessage(0, 'playing'));
+      socket.receive(stateMessage(0, { turn }));
+      await flushPromises();
+      expect(mounted.wrapper.get('.match__status').text()).toBe(text);
+    },
+  );
+
   it.each(roomErrorTexts.slice(0, 2))(
     'explains the error %s and goes back to the menu',
     async (code, text) => {

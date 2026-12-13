@@ -44,4 +44,6 @@ export const webSocketUrlCases = [
   ['http://localhost:8787', '/ws/new', 'ws://localhost:8787/ws/new'],
   ['https://api.example.com', '/ws/ABC234', 'wss://api.example.com/ws/ABC234'],
   ['https://api.example.com/', '/ws/new', 'wss://api.example.com/ws/new'],
+  ['ws://localhost:8787', '/ws/new', 'ws://localhost:8787/ws/new'],
+  ['wss://api.example.com', '/ws/new', 'wss://api.example.com/ws/new'],
 ] as const;

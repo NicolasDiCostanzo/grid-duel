@@ -16,6 +16,7 @@ export const stateMessage = (
     results?: GameView['results'];
     wins?: readonly [number, number];
     events?: readonly unknown[];
+    turn?: 0 | 1;
   } = {},
 ) => {
   const { events = [], ...viewOptions } = options;

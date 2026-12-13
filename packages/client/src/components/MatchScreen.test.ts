@@ -27,6 +27,19 @@ describe('MatchScreen', () => {
     expect(wrapper.findAll('.offer__piece')).toHaveLength(3);
   });
 
+  it.each([0, 1] as const)(
+    'builds a view where the own pieces sit on the board of seat %s',
+    (seat) => {
+      const shown = humanView({
+        player: seat,
+        own: ['r1', null, null, null],
+        opp: ['r2', null, null, null],
+      });
+      expect(shown.boards[seat][0]?.pieceId).toBe('r1');
+      expect(shown.boards[seat === 0 ? 1 : 0][0]?.pieceId).toBe('r2');
+    },
+  );
+
   it('shows the rounds won by the player first when seated second', () => {
     const wrapper = mountMatch({ player: 1, wins: [0, 2], results: [1, 1] });
     expect(wrapper.text()).toContain('Rounds won: you 2, opponent 0');

@@ -166,6 +166,15 @@ describe('useRoomMatch', () => {
     expect(match.error.value).toEqual({ code: 'connection-lost' });
   });
 
+  it('reports a lost connection even while the round summary is showing', () => {
+    const { match, socket } = playing();
+    socket().receive(stateMessage(0, { events: [roundEndedEvent] }));
+    expect(match.phase.value).toBe('round-end');
+    socket().drop();
+    expect(match.phase.value).toBe('error');
+    expect(match.error.value).toEqual({ code: 'connection-lost' });
+  });
+
   it('reports a server that cannot be reached', () => {
     const { match, socket } = setup();
     match.create('2x2');

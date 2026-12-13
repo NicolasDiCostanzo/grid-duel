@@ -69,7 +69,10 @@ function leave(): void {
     </p>
     <MatchScreen
       :view="match.view.value"
-      :thinking="false"
+      :thinking="
+        match.view.value.currentPlayer !== null &&
+        match.view.value.currentPlayer !== match.view.value.player
+      "
       :opponent-connected="match.opponentConnected.value"
       @play="match.play"
     />

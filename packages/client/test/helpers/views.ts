@@ -23,6 +23,7 @@ export const humanView = (options: {
   wins?: readonly [number, number];
   results?: GameView['results'];
   player?: PlayerId;
+  turn?: PlayerId;
 }): GameView => {
   const seat = options.player ?? 0;
   const boardSize = options.boardSize ?? '2x2';
@@ -33,9 +34,12 @@ export const humanView = (options: {
       ...game,
       round: {
         ...game.round,
-        boards: [toBoard(options.own ?? empty), toBoard(options.opp ?? empty)],
+        boards:
+          seat === 0
+            ? [toBoard(options.own ?? empty), toBoard(options.opp ?? empty)]
+            : [toBoard(options.opp ?? empty), toBoard(options.own ?? empty)],
         offer: options.offer ?? game.round.offer,
-        currentPlayer: seat,
+        currentPlayer: options.turn ?? seat,
       },
     },
     seat,
