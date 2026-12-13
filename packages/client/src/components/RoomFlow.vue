@@ -23,7 +23,7 @@ const match = useRoomMatch({
 });
 
 function leave(): void {
-  match.reset();
+  match.leaveRoom();
   emit('exit');
 }
 </script>
@@ -39,27 +39,28 @@ function leave(): void {
     @join="match.join"
     @back="emit('exit')"
   />
-  <p v-else-if="match.phase.value === 'connecting'" role="status">
-    {{ t('room.connecting') }}
-  </p>
   <RoomErrorPanel
     v-else-if="match.phase.value === 'error' && match.error.value"
     :code="match.error.value.code"
     @back="leave"
   />
-  <WaitingRoom
-    v-else-if="match.phase.value === 'waiting' && match.code.value"
-    :code="match.code.value"
-    :link="joinLink(room.shareUrl, match.code.value)"
-  />
-  <button
-    v-if="match.phase.value === 'connecting' || match.phase.value === 'waiting'"
-    type="button"
-    class="flow__leave"
-    @click="leave"
+  <template
+    v-else-if="
+      match.phase.value === 'connecting' || match.phase.value === 'waiting'
+    "
   >
-    {{ t('room.menu') }}
-  </button>
+    <p v-if="match.phase.value === 'connecting'" role="status">
+      {{ t('room.connecting') }}
+    </p>
+    <WaitingRoom
+      v-else-if="match.code.value"
+      :code="match.code.value"
+      :link="joinLink(room.shareUrl, match.code.value)"
+    />
+    <button type="button" class="flow__leave" @click="leave">
+      {{ t('room.menu') }}
+    </button>
+  </template>
   <ResultScreen
     v-else-if="match.phase.value === 'over' && match.result.value"
     :result="match.result.value"

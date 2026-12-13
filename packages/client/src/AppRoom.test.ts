@@ -130,20 +130,32 @@ describe('App with a server', () => {
   );
 
   it.each([
-    ['connecting', []],
-    ['waiting', [roomMessage(0)]],
+    ['connecting', [], { type: 'create', boardSize: '2x2' }],
+    ['waiting', [roomMessage(0)], { type: 'leave' }],
   ] as const)(
     'leaves the room and goes back to the menu while %s',
-    async (_phase, messages) => {
+    async (_phase, messages, lastSent) => {
       const mounted = mountRoomApp();
       const socket = await createRoom(mounted);
       messages.forEach((message) => socket.receive(message));
       await flushPromises();
       await clickButton(mounted.wrapper, 'Back to menu');
+      expect(socket.sentMessages().at(-1)).toEqual(lastSent);
       expect(socket.closed).toBe(true);
       expect(mounted.wrapper.text()).toContain('Board size');
     },
   );
+
+  it('shows only the error, not the match, when the connection is lost during the match', async () => {
+    const mounted = mountRoomApp();
+    const socket = await startPlaying(mounted);
+    socket.drop();
+    await flushPromises();
+    expect(mounted.wrapper.text()).toContain(
+      'The connection to the server was lost.',
+    );
+    expect(mounted.wrapper.text()).not.toContain('Your board');
+  });
 
   it.each(roomErrorTexts.slice(0, 2))(
     'explains the error %s and goes back to the menu',

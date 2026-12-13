@@ -160,6 +160,18 @@ export function useRoomMatch(options: RoomMatchOptions) {
     error.value = null;
   }
 
+  function leaveRoom(): void {
+    if (
+      socket !== null &&
+      seat.value !== null &&
+      result.value === null &&
+      connection.value !== 'error'
+    ) {
+      socket.send(JSON.stringify({ type: 'leave' }));
+    }
+    reset();
+  }
+
   function play(move: Move): void {
     if (socket === null || phase.value !== 'playing') {
       throw new Error('The match is not running');
@@ -191,6 +203,7 @@ export function useRoomMatch(options: RoomMatchOptions) {
       connect(`/ws/${roomCode}`, { type: 'join', code: roomCode }),
     play,
     nextRound,
+    leaveRoom,
     reset,
   };
 }

@@ -45,6 +45,31 @@ const playing = (seat: 0 | 1 = 0) => {
   return context;
 };
 
+const connecting = () => {
+  const context = setup();
+  context.match.create('2x2');
+  context.socket().open();
+  return context;
+};
+
+const waiting = () => {
+  const context = connecting();
+  context.socket().receive(roomMessage(0));
+  return context;
+};
+
+const over = () => {
+  const context = playing();
+  context.socket().receive({ type: 'ended', winner: 0, reason: 'result' });
+  return context;
+};
+
+const disconnected = () => {
+  const context = playing();
+  context.socket().drop();
+  return context;
+};
+
 describe('useRoomMatch', () => {
   it('creates a room: hello then create, and the code appears once it is waiting', () => {
     const { match, urls, socket } = setup();
@@ -182,6 +207,26 @@ describe('useRoomMatch', () => {
     expect(match.phase.value).toBe('error');
     expect(match.error.value).toEqual({ code: 'unreachable' });
   });
+
+  it.each([
+    ['waiting for a friend', true, () => waiting()],
+    ['playing', true, () => playing()],
+    ['still connecting', false, () => connecting()],
+    ['over', false, () => over()],
+    ['disconnected', false, () => disconnected()],
+  ] as const)(
+    'when leaving while %s, sends leave: %s',
+    (_name, sendsLeave, prepare) => {
+      const { match, socket } = prepare();
+      match.leaveRoom();
+      const types = socket()
+        .sentMessages()
+        .map((message) => (message as { type: string }).type);
+      expect(types.includes('leave')).toBe(sendsLeave);
+      expect(socket().closed).toBe(true);
+      expect(match.phase.value).toBe('idle');
+    },
+  );
 
   it('closes the connection and goes back to the start when reset', () => {
     const { match, socket } = setup();
