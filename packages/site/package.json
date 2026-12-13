@@ -23,7 +23,7 @@
     "@astrojs/vue": "^7.1.6",
     "@game/client": "*",
     "@game/engine": "*",
-    "astro": "^7.4.13",
+    "astro": "^7.4.14",
     "vue": "^3.5.46"
   }
 }
