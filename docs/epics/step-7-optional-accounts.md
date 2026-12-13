@@ -14,8 +14,9 @@ Depends on: roadmap step 6. Present a plan for this epic and wait for validation
 A data model where several browser identifiers merge into one account without rewriting history.
 
 ### Behaviours (deliverable and tests)
-- Design (PLAN section 2): game records stay attached to the anonymous identifier; an account owns a set of identifiers through a link table; reading history means joining through the link. Describe the tables, the merge and unmerge operations, and what happens if two accounts claim the same identifier.
-- Migration plan from the step 2 storage, with a rollback.
+- Design (PLAN section 2): from this step, finished games are linked to the anonymous identifier (step 2 stores no link); an account owns a set of identifiers through a link table; reading history means joining through the link. Describe the tables, the merge and unmerge operations, and what happens if two accounts claim the same identifier.
+- Migration plan from the anonymous game records of step 2, which stay unlinked, with a rollback.
+- Cookie question, decided here with the findings of the step 2 analysis (verify them again in the documentation): Safari caps cookies set by scripts at 7 days, while first-party cookies set by the server are exempt except on CNAME or third-party IP responses (unverified); a cookie works only when the page and the Worker share a registrable domain; the cookie must not authenticate the WebSocket, because of cross-site hijacking.
 - Account data minimised: an email address (needed for the magic link) and nothing else beyond the identifiers. Retention and deletion rules proposed for the user to approve.
 - Tests on the storage layer for link, merge, history read and unlink on an in-memory or local store.
 
