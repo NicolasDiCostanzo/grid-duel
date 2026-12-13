@@ -149,10 +149,18 @@ describe('useRoomMatch', () => {
         stateMessage(0, { wins: [2, 1], events: [roundEndedEvent] }),
       );
       socket().receive({ type: 'ended', winner, reason });
+      expect(match.phase.value).toBe('round-end');
+      match.nextRound();
       expect(match.phase.value).toBe('over');
       expect(match.result.value).toEqual({ outcome, wins: [2, 1], reason });
     },
   );
+
+  it('ends the match at once when no round summary is waiting', () => {
+    const { match, socket } = playing();
+    socket().receive({ type: 'ended', winner: 1, reason: 'forfeit' });
+    expect(match.phase.value).toBe('over');
+  });
 
   it.each(fatalErrors)(
     'stops on the server error %s, even when the server then closes',
