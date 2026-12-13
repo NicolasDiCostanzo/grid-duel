@@ -49,7 +49,7 @@ for (const { board, level, cells } of matches) {
     await noHorizontalScroll(page);
     await page.getByLabel(board).check();
     await page.getByLabel(level, { exact: true }).check();
-    await page.getByRole('button', { name: 'Play' }).click();
+    await page.getByRole('button', { name: 'Play', exact: true }).click();
     await expect(page.locator('.cell')).toHaveCount(cells);
     await noHorizontalScroll(page);
     await playUntilResult(page);
@@ -58,6 +58,8 @@ for (const { board, level, cells } of matches) {
     ).toBeVisible();
     await noHorizontalScroll(page);
     await page.getByRole('button', { name: 'New settings' }).click();
-    await expect(page.getByRole('button', { name: 'Play' })).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Play', exact: true }),
+    ).toBeVisible();
   });
 }
