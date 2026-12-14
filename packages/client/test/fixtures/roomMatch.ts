@@ -20,7 +20,12 @@ export const stateMessage = (
   } = {},
 ) => {
   const { events = [], ...viewOptions } = options;
-  return { type: 'state', view: humanView({ player, ...viewOptions }), events };
+  return {
+    type: 'state',
+    view: humanView({ player, ...viewOptions }),
+    events,
+    moveMsLeft: null,
+  };
 };
 
 export const roundEndedEvent = {

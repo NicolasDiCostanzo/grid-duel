@@ -96,6 +96,7 @@ const serverMessage = v.variant('type', [
     type: v.literal('state'),
     view: gameView,
     events: v.array(gameEvent),
+    moveMsLeft: v.nullable(v.pipe(v.number(), v.integer(), v.minValue(0))),
   }),
   v.strictObject({ type: v.literal('opponent'), connected: v.boolean() }),
   v.strictObject({
@@ -115,7 +116,12 @@ export type ClientMessage = v.InferOutput<typeof clientMessage>;
 type ParsedServerMessage = v.InferOutput<typeof serverMessage>;
 export type ServerMessage =
   | Exclude<ParsedServerMessage, { type: 'state' }>
-  | { type: 'state'; view: GameView; events: readonly GameEvent[] };
+  | {
+      type: 'state';
+      view: GameView;
+      events: readonly GameEvent[];
+      moveMsLeft: number | null;
+    };
 export type ErrorCode = (typeof errorCodes)[number];
 export type ParseResult<T> =
   { ok: true; message: T } | { ok: false; error: { code: 'bad-message' } };

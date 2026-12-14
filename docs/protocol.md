@@ -29,7 +29,7 @@ A client opens `wss://<server>/ws/<code>` for an existing room, or `/ws/new` to 
 | Message    | Fields                             | Meaning                                                                                  |
 | ---------- | ---------------------------------- | ---------------------------------------------------------------------------------------- |
 | `room`     | `code`, `seat` (0 or 1), `status`  | Sent after `create` or `join`, and whenever the status changes (`waiting`, `playing`, `ended`). |
-| `state`    | `view`, `events`                   | The player's view of the game and the new engine events. Sent to each player after every accepted move, and on (re)connection. |
+| `state`    | `view`, `events`, `moveMsLeft`     | The player's view of the game and the new engine events. Sent to each player after every accepted move, and on (re)connection. `moveMsLeft` is the time the player to move has left, in milliseconds, or `null` when no clock is running. It is relative, so the clocks of the server and the client need not agree. |
 | `opponent` | `connected`                        | The other seat's connection state.                                                       |
 | `ended`    | `winner`, `reason`                 | The match is over: `result` (played to the end) or `forfeit`.                            |
 | `error`    | `code`                             | A request was refused. The game state is unchanged.                                      |
@@ -45,9 +45,18 @@ Error codes: `unknown-room` (no such code, or expired), `room-full` (both seats 
 
 ## Seat ownership
 
-A closed socket is a disconnection, not a forfeit: the other player gets `opponent {connected: false}` and the seat stays bound to its token, so the player can return with `hello` and `join`. There is no separate disconnection limit until epic 2.5 adds the 60 s rule, but the room lifetimes below still apply: a room that expired or was deleted cannot be rejoined, so a creator who disconnects from a waiting room cannot return after 15 minutes.
+A closed socket is a disconnection, not a forfeit: the other player gets `opponent {connected: false}` and the seat stays bound to its token, so the player can return with `hello` and `join`. A seat that stays disconnected for 60 seconds forfeits (see Timers and forfeits). The room lifetimes below also apply: a room that expired or was deleted cannot be rejoined, so a creator who disconnects from a waiting room cannot return after 15 minutes.
 
 A seat is bound to the `token` of the player who took it. A connection that presents the same token for the same room takes over that seat (a second tab replaces the first); any other token gets `room-full`. The token is the browser's anonymous identifier, a secret known only to its browser: the server never sends it to the other player. The server keeps it only for the life of the room and deletes it with the room shortly after the match ends. It sets and reads no cookie, so a wrapped app on another origin works the same way.
+
+## Timers and forfeits
+
+- The player to move has 30 seconds (a server setting, not chosen by the players). Both players see the time left through `moveMsLeft`.
+- When the time runs out the server plays a random legal move for that player, drawn from the room's seed, and marks it as automatic in the stored game record. The clock then restarts for the next player.
+- A move the player makes resets their count of consecutive timeouts. The third consecutive timeout is a forfeit.
+- A seat disconnected for 60 seconds forfeits. A player who returns before then (`hello`, then `join` with the same code) receives `room`, `opponent` and the current `state`, and the clock keeps running.
+- A forfeit ends the match with `ended` and `reason: forfeit`. Timeouts and forfeits are part of the game record.
+- The server does not wait for a player to read the round summary: the clients show it without blocking the board.
 
 ## Room code
 
@@ -56,11 +65,10 @@ A seat is bound to the `token` of the player who took it. A connection that pres
 ## Room lifetime
 
 - A room waiting for a second player expires after 15 minutes: later `join` gets `unknown-room`.
-- A room in play lasts until the match ends (timers and disconnections: epic 2.5).
+- A room in play lasts until the match ends, including by a forfeit from timeouts or disconnection.
 - A finished room is deleted 10 minutes after the match ends, which lets a player who reconnects see the result. The game record is kept only in the room's stored state, so it is deleted with the room; keeping records beyond the room is epic 2.7.
 
 ## Later
 
-- Reconnect, move timer, forfeit after 3 timeouts or 60 s offline (2.5): a returning player sends `hello` then `join` with the same code and receives `room`, `opponent` and `state`. `ended.reason` already has `forfeit`.
 - Rate limits and their values (2.6) are listed here when chosen.
 - `engineVersion` is stored with each room (2.2) and is not part of any message. A room stored under another engine version than the running one is closed: its players get `unknown-room`.

@@ -54,7 +54,12 @@ const stateMessage = (
   events: GameEvent[],
 ): Output => ({
   to: seat,
-  message: { type: 'state', view: view(game, seat), events },
+  message: {
+    type: 'state',
+    view: view(game, seat),
+    events,
+    moveMsLeft: null,
+  },
 });
 
 const endedMessages = (room: Room, outcome: Outcome): Output[] =>

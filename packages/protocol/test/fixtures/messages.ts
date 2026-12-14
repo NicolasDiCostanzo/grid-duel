@@ -10,6 +10,15 @@ export const validClientMessages = [
   ['leave', { type: 'leave' }],
 ] as const;
 
+export const acceptedMoveMsLeft = [null, 0, 30_000] as const;
+
+export const rejectedMoveMsLeft = [
+  ['a negative number', -1],
+  ['a fraction', 1.5],
+  ['a string', '30000'],
+  ['a missing value', undefined],
+] as const;
+
 export const lowercaseJoin = { type: 'join', code: 'abc234' };
 
 export const invalidClientMessages = [

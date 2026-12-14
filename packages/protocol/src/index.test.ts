@@ -3,11 +3,13 @@ import type { GameEvent, GameState } from '@game/engine';
 import { describe, expect, it } from 'vitest';
 import {
   CODE,
+  acceptedMoveMsLeft,
   errorCodes,
   hiddenFields,
   invalidClientMessages,
   invalidServerMessages,
   lowercaseJoin,
+  rejectedMoveMsLeft,
   roomCodes,
   validClientMessages,
   validServerMessages,
@@ -95,6 +97,7 @@ describe('parseServerMessage', () => {
         type: 'state',
         view: JSON.parse(JSON.stringify(view(state, 0))),
         events: JSON.parse(JSON.stringify(events)),
+        moveMsLeft: null,
       };
       expect(parseServerMessage(JSON.stringify(message))).toEqual({
         ok: true,
@@ -102,12 +105,43 @@ describe('parseServerMessage', () => {
       });
     });
 
+    it.each(acceptedMoveMsLeft)('accepts %s as the time left', (moveMsLeft) => {
+      const { state } = playRound();
+      const message = {
+        type: 'state',
+        view: JSON.parse(JSON.stringify(view(state, 0))),
+        events: [],
+        moveMsLeft,
+      };
+      expect(parseServerMessage(JSON.stringify(message))).toEqual({
+        ok: true,
+        message,
+      });
+    });
+
+    it.each(rejectedMoveMsLeft)(
+      'rejects %s as the time left',
+      (_name, value) => {
+        const { state } = playRound();
+        const message = {
+          type: 'state',
+          view: JSON.parse(JSON.stringify(view(state, 0))),
+          events: [],
+          moveMsLeft: value,
+        };
+        expect(parseServerMessage(JSON.stringify(message))).toEqual(
+          BAD_MESSAGE,
+        );
+      },
+    );
+
     it.each(hiddenFields)('rejects a view carrying the %s', (_name, extra) => {
       const { state } = playRound();
       const message = {
         type: 'state',
         view: { ...view(state, 0), ...extra },
         events: [],
+        moveMsLeft: null,
       };
       expect(parseServerMessage(JSON.stringify(message))).toEqual(BAD_MESSAGE);
     });
