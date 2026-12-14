@@ -4,6 +4,7 @@ import {
   type BoardSize,
   type GameView,
   type GameState,
+  type PlayerId,
 } from '@game/engine';
 import { hexSeed } from '../fixtures/solo';
 
@@ -21,7 +22,10 @@ export const humanView = (options: {
   offer?: readonly string[];
   wins?: readonly [number, number];
   results?: GameView['results'];
+  player?: PlayerId;
+  turn?: PlayerId;
 }): GameView => {
+  const seat = options.player ?? 0;
   const boardSize = options.boardSize ?? '2x2';
   const empty = Array(boardSize === '2x2' ? 4 : 6).fill(null);
   const game = createGame({ seed: hexSeed(1), boardSize });
@@ -30,12 +34,15 @@ export const humanView = (options: {
       ...game,
       round: {
         ...game.round,
-        boards: [toBoard(options.own ?? empty), toBoard(options.opp ?? empty)],
+        boards:
+          seat === 0
+            ? [toBoard(options.own ?? empty), toBoard(options.opp ?? empty)]
+            : [toBoard(options.opp ?? empty), toBoard(options.own ?? empty)],
         offer: options.offer ?? game.round.offer,
-        currentPlayer: 0,
+        currentPlayer: options.turn ?? seat,
       },
     },
-    0,
+    seat,
   );
   return {
     ...shown,

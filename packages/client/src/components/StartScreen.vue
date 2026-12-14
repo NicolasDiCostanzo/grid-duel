@@ -5,7 +5,9 @@ import { useI18n } from 'vue-i18n';
 import type { BotLevel } from '../solo/bots';
 import type { Settings } from '../solo/useSoloMatch';
 
-const emit = defineEmits<{ start: [settings: Settings] }>();
+const { friendEnabled = false } = defineProps<{ friendEnabled?: boolean }>();
+
+const emit = defineEmits<{ start: [settings: Settings]; friend: [] }>();
 
 const { t } = useI18n();
 
@@ -39,6 +41,14 @@ const level = shallowRef<BotLevel>('medium');
       </label>
     </fieldset>
     <button type="submit" class="start__play">{{ t('start.play') }}</button>
+    <button
+      v-if="friendEnabled"
+      type="button"
+      class="start__friend"
+      @click="emit('friend')"
+    >
+      {{ t('start.friend') }}
+    </button>
   </form>
 </template>
 
@@ -76,6 +86,14 @@ const level = shallowRef<BotLevel>('medium');
   background: var(--color-accent);
   color: var(--color-accent-text);
   font-weight: 700;
+  cursor: pointer;
+}
+
+.start__friend {
+  padding: var(--space-2) var(--space-5);
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius-2);
+  background: var(--color-surface);
   cursor: pointer;
 }
 </style>

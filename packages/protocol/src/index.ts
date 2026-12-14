@@ -106,6 +106,11 @@ const serverMessage = v.variant('type', [
   v.strictObject({ type: v.literal('error'), code: v.picklist(errorCodes) }),
 ]);
 
+export const normalizeRoomCode = (raw: string): string | null => {
+  const result = v.safeParse(code, raw);
+  return result.success ? result.output : null;
+};
+
 export type ClientMessage = v.InferOutput<typeof clientMessage>;
 type ParsedServerMessage = v.InferOutput<typeof serverMessage>;
 export type ServerMessage =

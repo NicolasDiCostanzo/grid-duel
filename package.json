@@ -11,6 +11,8 @@
   ],
   "scripts": {
     "dev": "npm run dev -w @game/client --",
+    "dev:server": "npm run dev -w @game/server --",
+    "dev:all": "node scripts/dev-all.mjs",
     "build": "npm run build -w @game/site",
     "test": "vitest run",
     "test:e2e": "npm run test:e2e --workspaces --if-present",

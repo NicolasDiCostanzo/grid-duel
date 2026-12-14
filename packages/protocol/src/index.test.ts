@@ -8,10 +8,15 @@ import {
   invalidClientMessages,
   invalidServerMessages,
   lowercaseJoin,
+  roomCodes,
   validClientMessages,
   validServerMessages,
 } from '../test/fixtures/messages';
-import { parseClientMessage, parseServerMessage } from './index';
+import {
+  normalizeRoomCode,
+  parseClientMessage,
+  parseServerMessage,
+} from './index';
 
 const BAD_MESSAGE = { ok: false, error: { code: 'bad-message' } };
 
@@ -32,6 +37,12 @@ const playRound = () => {
   }
   return { state, events };
 };
+
+describe('normalizeRoomCode', () => {
+  it.each(roomCodes)('reads %s', (_name, raw, expected) => {
+    expect(normalizeRoomCode(raw)).toBe(expected);
+  });
+});
 
 describe('parseClientMessage', () => {
   it.each(validClientMessages)('accepts %s', (_name, message) => {

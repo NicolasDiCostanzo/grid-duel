@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { opponentStates } from '../../test/fixtures/roomScreens';
 import { mountWithI18n } from '../../test/helpers/mount';
 import { humanView } from '../../test/helpers/views';
 import MatchScreen from './MatchScreen.vue';
@@ -24,6 +25,24 @@ describe('MatchScreen', () => {
     const titles = wrapper.findAll('h2').map((title) => title.text());
     expect(titles).toEqual(['Your board', "Opponent's board", 'Your pieces']);
     expect(wrapper.findAll('.offer__piece')).toHaveLength(3);
+  });
+
+  it.each([0, 1] as const)(
+    'builds a view where the own pieces sit on the board of seat %s',
+    (seat) => {
+      const shown = humanView({
+        player: seat,
+        own: ['r1', null, null, null],
+        opp: ['r2', null, null, null],
+      });
+      expect(shown.boards[seat][0]?.pieceId).toBe('r1');
+      expect(shown.boards[seat === 0 ? 1 : 0][0]?.pieceId).toBe('r2');
+    },
+  );
+
+  it('shows the rounds won by the player first when seated second', () => {
+    const wrapper = mountMatch({ player: 1, wins: [0, 2], results: [1, 1] });
+    expect(wrapper.text()).toContain('Rounds won: you 2, opponent 0');
   });
 
   it('asks the player to choose a piece first', () => {
@@ -126,4 +145,16 @@ describe('MatchScreen', () => {
       expect(cell.classes()).toEqual(['cell']);
     }
   });
+
+  it.each(opponentStates)(
+    'says the opponent is disconnected only when they are (%s)',
+    (opponentConnected, shown) => {
+      const wrapper = mountWithI18n(MatchScreen, {
+        props: { view: humanView({}), thinking: false, opponentConnected },
+      });
+      expect(wrapper.text().includes('Your opponent is disconnected.')).toBe(
+        shown,
+      );
+    },
+  );
 });

@@ -42,4 +42,20 @@ describe('StartScreen', () => {
       'Play',
     );
   });
+
+  it.each([
+    [true, true],
+    [false, false],
+  ] as const)(
+    'offers to play a friend only when it is enabled (%s)',
+    async (friendEnabled, offered) => {
+      const wrapper = mountWithI18n(StartScreen, { props: { friendEnabled } });
+      const friend = wrapper
+        .findAll('button')
+        .find((button) => button.text() === 'Play a friend');
+      expect(friend !== undefined).toBe(offered);
+      await friend?.trigger('click');
+      expect(wrapper.emitted('friend') ?? []).toHaveLength(offered ? 1 : 0);
+    },
+  );
 });
