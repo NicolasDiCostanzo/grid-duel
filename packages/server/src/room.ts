@@ -7,8 +7,11 @@ import {
 import { DurableObject } from 'cloudflare:workers';
 import { randomSeed } from './room-codes';
 import {
+  DEFAULT_MOVE_MS,
   createRoom,
+  expire,
   step,
+  type Clock,
   type Input,
   type Output,
   type Room as RoomState,
@@ -19,6 +22,7 @@ export type Env = {
   ROOM: DurableObjectNamespace<Room>;
   WAITING_TTL_MS?: string;
   FINISHED_TTL_MS?: string;
+  MOVE_MS?: string;
 };
 
 type Attachment = {
@@ -131,7 +135,18 @@ export class Room extends DurableObject<Env> {
       (room.status === 'waiting' || room.status === 'ended')
     ) {
       await this.wipe();
+    } else if (room !== null && room.status === 'playing') {
+      const result = expire(room, this.clock());
+      await this.commit(result.room, room.status);
+      this.dispatch(result.room, result.outputs);
     }
+  }
+
+  private clock(): Clock {
+    return {
+      now: Date.now(),
+      moveMs: ttl(this.env.MOVE_MS, DEFAULT_MOVE_MS),
+    };
   }
 
   private async create(
@@ -165,7 +180,7 @@ export class Room extends DurableObject<Env> {
     if (room === null) {
       return this.refuse(socket, attachment, 'unknown-room');
     }
-    const result = step(room, token, message);
+    const result = step(room, token, message, this.clock());
     const refusal = result.outputs.find((output) => output.to === 'sender');
     if (refusal?.message.type === 'error') {
       return this.refuse(socket, attachment, refusal.message.code);
@@ -185,7 +200,7 @@ export class Room extends DurableObject<Env> {
     if (room === null) {
       return this.refuse(socket, this.attachment(socket), 'unknown-room');
     }
-    const result = step(room, token, input);
+    const result = step(room, token, input, this.clock());
     await this.commit(result.room, room.status);
     this.dispatch(result.room, result.outputs, socket);
   }
@@ -203,7 +218,12 @@ export class Room extends DurableObject<Env> {
     if (room === null || this.socketsOf(attachment.token, socket).length > 0) {
       return;
     }
-    const result = step(room, attachment.token, { type: 'disconnect' });
+    const result = step(
+      room,
+      attachment.token,
+      { type: 'disconnect' },
+      this.clock(),
+    );
     await this.commit(result.room, room.status);
     this.dispatch(result.room, result.outputs, socket);
   }
@@ -217,7 +237,9 @@ export class Room extends DurableObject<Env> {
       return;
     }
     await this.ctx.storage.put(STORAGE_KEY, snapshot(room));
-    if (previous === null) {
+    if (room.status === 'playing' && room.moveDeadline !== null) {
+      await this.ctx.storage.setAlarm(room.moveDeadline);
+    } else if (previous === null) {
       await this.ctx.storage.setAlarm(
         Date.now() + ttl(this.env.WAITING_TTL_MS, DEFAULT_WAITING_TTL_MS),
       );
@@ -300,11 +322,13 @@ export class Room extends DurableObject<Env> {
   private dispatch(
     room: RoomState,
     outputs: Output[],
-    sender: WebSocket,
+    sender?: WebSocket,
   ): void {
     for (const { to, message } of outputs) {
       const targets =
-        to === 'sender' ? [sender] : this.socketsOf(room.tokens[to] ?? '');
+        to === 'sender'
+          ? [sender ?? []].flat()
+          : this.socketsOf(room.tokens[to] ?? '');
       for (const target of targets) {
         this.send(target, message);
       }

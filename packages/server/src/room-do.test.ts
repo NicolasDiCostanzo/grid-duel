@@ -2,6 +2,7 @@ import type { ServerMessage } from '@game/protocol';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   CODE_PATTERN,
+  SHORT_MOVE_CLOCK,
   SHORT_TTL,
   STRANGER,
   TOKENS,
@@ -288,5 +289,36 @@ describe('room lifetime', () => {
     expect(await back.waitFor(isType('room'))).toMatchObject({
       status: 'playing',
     });
+  });
+});
+
+describe('move timer', () => {
+  let server: Server;
+
+  beforeAll(async () => {
+    server = await startServer(SHORT_MOVE_CLOCK);
+  }, 30_000);
+
+  afterAll(async () => {
+    await server.close();
+  });
+
+  it('plays for a player who runs out of time and tells both players', async () => {
+    const { host: first, guest: second } = await startMatch(server);
+    expect(states(first)[0]?.moveMsLeft).toBeGreaterThan(0);
+    const automatic = (client: Client) =>
+      until(() => states(client).length >= 2);
+    await Promise.all([automatic(first), automatic(second)]);
+  });
+
+  it('ends the match by forfeit after three consecutive timeouts', async () => {
+    const { host: first, guest: second } = await startMatch(server);
+    const ended = (await Promise.all(
+      [first, second].map((client) => client.waitFor(isType('ended'))),
+    )) as Named<'ended'>[];
+    expect(ended.map((message) => message.reason)).toEqual([
+      'forfeit',
+      'forfeit',
+    ]);
   });
 });

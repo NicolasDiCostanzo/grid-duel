@@ -6,7 +6,7 @@ import {
 } from '@game/engine';
 import type { ClientMessage } from '@game/protocol';
 import { createRoom, step, type Output, type Room } from '../src/room-logic';
-import { CODE, ENGINE_VERSION, SEED, TOKENS } from './fixtures/room';
+import { CLOCK, CODE, ENGINE_VERSION, SEED, TOKENS } from './fixtures/room';
 
 export const join: ClientMessage = { type: 'join', code: CODE };
 export const move = (candidate: Move): ClientMessage => ({
@@ -25,6 +25,9 @@ export const create = () =>
   });
 
 export const started = (): Room => step(create().room, TOKENS[1], join).room;
+
+export const startedWithClock = (): Room =>
+  step(create().room, TOKENS[1], join, CLOCK).room;
 
 export const gameOf = (room: Room): GameState => {
   if (room.game === null) {

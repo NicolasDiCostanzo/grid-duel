@@ -3,11 +3,14 @@ import {
   PlacementError,
   applyMove,
   createGame,
+  createRng,
+  legalMoves,
   view,
   type BoardSize,
   type GameEvent,
   type GameRecord,
   type GameState,
+  type Move,
   type PlayerId,
 } from '@game/engine';
 import type { ClientMessage, ErrorCode, ServerMessage } from '@game/protocol';
@@ -24,13 +27,20 @@ export type Room = {
   connected: readonly [boolean, boolean];
   game: GameState | null;
   outcome: Outcome | null;
+  moveDeadline: number | null;
+  timeouts: readonly [number, number];
+  autoMoves: readonly number[];
 };
+
+export type Clock = { now: number; moveMs: number };
 
 export type Output = { to: PlayerId | 'sender'; message: ServerMessage };
 export type Input = ClientMessage | { type: 'disconnect' };
 type Result = { room: Room; outputs: Output[] };
 
 const SEATS = [0, 1] as const;
+const MAX_TIMEOUTS = 3;
+export const DEFAULT_MOVE_MS = 30 * 1000;
 const other = (seat: PlayerId): PlayerId => (seat === 0 ? 1 : 0);
 
 const failure = (room: Room, code: ErrorCode): Result => ({
@@ -48,17 +58,27 @@ const roomMessage = (room: Room, seat: PlayerId): Output => {
   };
 };
 
+const deadlineFrom = (clock?: Clock): number | null =>
+  clock === undefined ? null : clock.now + clock.moveMs;
+
+const msLeft = (room: Room, clock?: Clock): number | null =>
+  room.moveDeadline === null || clock === undefined
+    ? null
+    : Math.max(0, room.moveDeadline - clock.now);
+
 const stateMessage = (
+  room: Room,
   game: GameState,
   seat: PlayerId,
   events: GameEvent[],
+  clock?: Clock,
 ): Output => ({
   to: seat,
   message: {
     type: 'state',
     view: view(game, seat),
     events,
-    moveMsLeft: null,
+    moveMsLeft: msLeft(room, clock),
   },
 });
 
@@ -96,6 +116,9 @@ export function createRoom(options: {
     connected: [true, false],
     game: null,
     outcome: null,
+    moveDeadline: null,
+    timeouts: [0, 0],
+    autoMoves: [],
   };
   return { room, outputs: [roomMessage(room, 0)] };
 }
@@ -111,7 +134,7 @@ export const roomRecord = (
   engineVersion: room.engineVersion,
 });
 
-function reconnect(room: Room, seat: PlayerId): Result {
+function reconnect(room: Room, seat: PlayerId, clock?: Clock): Result {
   const next = withConnection(room, seat, true);
   const opponent = other(seat);
   const hasOpponent = next.tokens[opponent] !== null;
@@ -123,7 +146,7 @@ function reconnect(room: Room, seat: PlayerId): Result {
     });
   }
   if (next.game !== null) {
-    outputs.push(stateMessage(next.game, seat, []));
+    outputs.push(stateMessage(next, next.game, seat, [], clock));
   }
   if (next.outcome !== null) {
     outputs.push({ to: seat, message: { type: 'ended', ...next.outcome } });
@@ -137,13 +160,13 @@ function reconnect(room: Room, seat: PlayerId): Result {
   return { room: next, outputs };
 }
 
-function join(room: Room, token: string): Result {
+function join(room: Room, token: string, clock?: Clock): Result {
   if (room.status === 'closed') {
     return failure(room, 'unknown-room');
   }
   const seat = seatOf(room, token);
   if (seat !== null) {
-    return reconnect(room, seat);
+    return reconnect(room, seat, clock);
   }
   if (room.status !== 'waiting') {
     return failure(room, 'room-full');
@@ -155,24 +178,67 @@ function join(room: Room, token: string): Result {
     tokens: [room.tokens[0], token],
     connected: [room.connected[0], true],
     game,
+    moveDeadline: deadlineFrom(clock),
   };
   return {
     room: next,
     outputs: [
       roomMessage(next, 0),
       { to: 0, message: { type: 'opponent', connected: true } },
-      stateMessage(game, 0, []),
+      stateMessage(next, game, 0, [], clock),
       roomMessage(next, 1),
       { to: 1, message: { type: 'opponent', connected: next.connected[0] } },
-      stateMessage(game, 1, []),
+      stateMessage(next, game, 1, [], clock),
     ],
   };
 }
+
+function advance(
+  room: Room,
+  played: { state: GameState; events: GameEvent[] },
+  clock?: Clock,
+): Result {
+  const { state, events } = played;
+  if (state.winner === null) {
+    const next: Room = {
+      ...room,
+      game: state,
+      moveDeadline: deadlineFrom(clock),
+    };
+    return {
+      room: next,
+      outputs: SEATS.map((to) => stateMessage(next, state, to, events, clock)),
+    };
+  }
+  const outcome: Outcome = { winner: state.winner, reason: 'result' };
+  const ended: Room = {
+    ...room,
+    game: state,
+    status: 'ended',
+    outcome,
+    moveDeadline: null,
+  };
+  return {
+    room: ended,
+    outputs: [
+      ...SEATS.map((to) => stateMessage(ended, state, to, events, clock)),
+      ...endedMessages(ended, outcome),
+    ],
+  };
+}
+
+const withTimeouts = (
+  room: Room,
+  seat: PlayerId,
+  count: number,
+): readonly [number, number] =>
+  seat === 0 ? [count, room.timeouts[1]] : [room.timeouts[0], count];
 
 function placeMove(
   room: Room,
   seat: PlayerId,
   message: Extract<ClientMessage, { type: 'move' }>,
+  clock?: Clock,
 ): Result {
   if (room.status !== 'playing' || room.game === null) {
     return failure(room, 'illegal-move');
@@ -195,17 +261,50 @@ function placeMove(
     }
     throw error;
   }
-  const { state, events } = played;
-  const outputs = SEATS.map((to) => stateMessage(state, to, events));
-  if (state.winner === null) {
-    return { room: { ...room, game: state }, outputs };
+  return advance(
+    { ...room, timeouts: withTimeouts(room, seat, 0) },
+    played,
+    clock,
+  );
+}
+
+const autoMove = (game: GameState): Move => {
+  const choices = legalMoves(game);
+  const rng = createRng(game.seed);
+  game.moves.forEach(() => rng.nextFloat());
+  const chosen = choices[rng.nextInt(choices.length)];
+  if (chosen === undefined) {
+    throw new Error('No legal move to play');
   }
-  const outcome: Outcome = { winner: state.winner, reason: 'result' };
-  const ended: Room = { ...room, game: state, status: 'ended', outcome };
-  return {
-    room: ended,
-    outputs: [...outputs, ...endedMessages(ended, outcome)],
-  };
+  return chosen;
+};
+
+export function expire(room: Room, clock: Clock): Result {
+  const seat = room.game?.round.currentPlayer ?? null;
+  if (
+    room.status !== 'playing' ||
+    room.game === null ||
+    seat === null ||
+    room.moveDeadline === null ||
+    clock.now < room.moveDeadline
+  ) {
+    return { room, outputs: [] };
+  }
+  const timeouts = withTimeouts(room, seat, room.timeouts[seat] + 1);
+  if (timeouts[seat] >= MAX_TIMEOUTS) {
+    const outcome: Outcome = { winner: other(seat), reason: 'forfeit' };
+    const ended: Room = {
+      ...room,
+      status: 'ended',
+      outcome,
+      timeouts,
+      moveDeadline: null,
+    };
+    return { room: ended, outputs: endedMessages(ended, outcome) };
+  }
+  const played = applyMove(room.game, seat, autoMove(room.game));
+  const autoMoves = [...room.autoMoves, room.game.moves.length];
+  return advance({ ...room, timeouts, autoMoves }, played, clock);
 }
 
 function leave(room: Room, seat: PlayerId): Result {
@@ -216,7 +315,12 @@ function leave(room: Room, seat: PlayerId): Result {
     return { room, outputs: [] };
   }
   const outcome: Outcome = { winner: other(seat), reason: 'forfeit' };
-  const ended: Room = { ...room, status: 'ended', outcome };
+  const ended: Room = {
+    ...room,
+    status: 'ended',
+    outcome,
+    moveDeadline: null,
+  };
   return { room: ended, outputs: endedMessages(ended, outcome) };
 }
 
@@ -230,9 +334,14 @@ function disconnect(room: Room, seat: PlayerId): Result {
   return { room: next, outputs };
 }
 
-export function step(room: Room, token: string, input: Input): Result {
+export function step(
+  room: Room,
+  token: string,
+  input: Input,
+  clock?: Clock,
+): Result {
   if (input.type === 'join') {
-    return join(room, token);
+    return join(room, token, clock);
   }
   if (input.type === 'hello' || input.type === 'create') {
     return failure(room, 'bad-message');
@@ -243,7 +352,7 @@ export function step(room: Room, token: string, input: Input): Result {
   }
   switch (input.type) {
     case 'move':
-      return placeMove(room, seat, input);
+      return placeMove(room, seat, input, clock);
     case 'leave':
       return leave(room, seat);
     case 'disconnect':

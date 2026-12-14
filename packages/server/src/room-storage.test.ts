@@ -8,10 +8,11 @@ import {
   move,
   playToEnd,
   started,
+  startedWithClock,
   turnOf,
 } from '../test/room-helpers';
-import { TOKENS } from '../test/fixtures/room';
-import { step, type Room } from './room-logic';
+import { CLOCK, MOVE_MS, TOKENS } from '../test/fixtures/room';
+import { expire, step, type Room } from './room-logic';
 import { restoreRoom, snapshot } from './room-storage';
 
 const midMatch = (): Room => {
@@ -19,9 +20,18 @@ const midMatch = (): Room => {
   return step(first, TOKENS[turnOf(first)], move(nextMove(first))).room;
 };
 
+const afterTimeout = (): Room => {
+  const room = startedWithClock();
+  return expire(room, {
+    now: (room.moveDeadline ?? CLOCK.now) + 1,
+    moveMs: MOVE_MS,
+  }).room;
+};
+
 const rooms = [
   ['a waiting room', () => create().room],
   ['a match in progress', midMatch],
+  ['a match after a timeout', afterTimeout],
   ['a finished match', () => playToEnd(started()).room],
 ] as const;
 
