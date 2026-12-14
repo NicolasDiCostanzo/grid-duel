@@ -56,6 +56,7 @@ export const en = {
     duelHint: 'Squares with the same number duel each other.',
     botError: 'The opponent could not play. Start a new match.',
     opponentAway: 'Your opponent is disconnected.',
+    timeLeft: 'Time left: {seconds} s',
   },
   cell: {
     empty: 'Empty square, column {column}, row {row}, duel {duel}',

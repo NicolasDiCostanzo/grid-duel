@@ -17,14 +17,15 @@ export const stateMessage = (
     wins?: readonly [number, number];
     events?: readonly unknown[];
     turn?: 0 | 1;
+    moveMsLeft?: number | null;
   } = {},
 ) => {
-  const { events = [], ...viewOptions } = options;
+  const { events = [], moveMsLeft = null, ...viewOptions } = options;
   return {
     type: 'state',
     view: humanView({ player, ...viewOptions }),
     events,
-    moveMsLeft: null,
+    moveMsLeft,
   };
 };
 

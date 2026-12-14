@@ -13,12 +13,13 @@ import {
 import { FakeSocket } from '../../test/helpers/socket';
 import { useRoomMatch } from './useRoomMatch';
 
-const setup = () => {
+const setup = (now?: () => number) => {
   const sockets: FakeSocket[] = [];
   const urls: string[] = [];
   const match = useRoomMatch({
     serverUrl: SERVER,
     token: TOKEN,
+    now,
     createSocket: (url) => {
       urls.push(url);
       const socket = new FakeSocket();
@@ -207,6 +208,21 @@ describe('useRoomMatch', () => {
     expect(match.phase.value).toBe('error');
     expect(match.error.value).toEqual({ code: 'connection-lost' });
   });
+
+  it.each([
+    [12_000, 17_000],
+    [null, null],
+  ] as const)(
+    'turns %s ms left into the clock end %s on the player clock',
+    (moveMsLeft, expected) => {
+      const { match, socket } = setup(() => 5_000);
+      match.join(CODE);
+      socket().open();
+      socket().receive(roomMessage(0, 'playing'));
+      socket().receive(stateMessage(0, { moveMsLeft }));
+      expect(match.moveEndsAt.value).toBe(expected);
+    },
+  );
 
   it('reports a server that cannot be reached', () => {
     const { match, socket } = setup();

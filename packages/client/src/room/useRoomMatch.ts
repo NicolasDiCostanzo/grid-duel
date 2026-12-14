@@ -28,6 +28,7 @@ export type RoomMatchOptions = {
   serverUrl: string;
   token: string;
   createSocket?: (url: string) => RoomSocket;
+  now?: () => number;
 };
 
 type Connection = 'idle' | 'connecting' | 'waiting' | 'playing' | 'error';
@@ -42,6 +43,7 @@ export function useRoomMatch(options: RoomMatchOptions) {
     serverUrl,
     token,
     createSocket = (url) => new WebSocket(url),
+    now = Date.now,
   } = options;
 
   const connection = shallowRef<Connection>('idle');
@@ -49,6 +51,7 @@ export function useRoomMatch(options: RoomMatchOptions) {
   const seat = shallowRef<0 | 1 | null>(null);
   const view = shallowRef<GameView | null>(null);
   const opponentConnected = shallowRef<boolean | null>(null);
+  const moveEndsAt = shallowRef<number | null>(null);
   const summary = shallowRef<RoundSummary | null>(null);
   const result = shallowRef<RoomResult | null>(null);
   const error = shallowRef<RoomError | null>(null);
@@ -78,6 +81,8 @@ export function useRoomMatch(options: RoomMatchOptions) {
         break;
       case 'state': {
         view.value = message.view;
+        moveEndsAt.value =
+          message.moveMsLeft === null ? null : now() + message.moveMsLeft;
         error.value = null;
         connection.value = 'playing';
         const ended = message.events.find(
@@ -155,6 +160,7 @@ export function useRoomMatch(options: RoomMatchOptions) {
     seat.value = null;
     view.value = null;
     opponentConnected.value = null;
+    moveEndsAt.value = null;
     summary.value = null;
     result.value = null;
     error.value = null;
@@ -194,6 +200,7 @@ export function useRoomMatch(options: RoomMatchOptions) {
     seat,
     view,
     opponentConnected,
+    moveEndsAt,
     summary,
     result,
     error,

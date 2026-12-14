@@ -5,6 +5,7 @@ import {
   SERVER,
   TOKEN,
   roomMessage,
+  roundEndedEvent,
   stateMessage,
 } from '../test/fixtures/roomMatch';
 import {
@@ -112,6 +113,35 @@ describe('App with a server', () => {
     expect(
       mounted.wrapper.findAll('button').map((button) => button.text()),
     ).toEqual(['Back to menu']);
+  });
+
+  it('shows the time left to both players', async () => {
+    const mounted = mountRoomApp();
+    const socket = await createRoom(mounted);
+    socket.receive(roomMessage(0, 'playing'));
+    socket.receive(stateMessage(0, { moveMsLeft: 12_000 }));
+    await flushPromises();
+    expect(mounted.wrapper.get('[role="timer"]').text()).toBe(
+      'Time left: 12 s',
+    );
+  });
+
+  it('shows the round summary above a board that stays playable', async () => {
+    const mounted = mountRoomApp();
+    const socket = await startPlaying(mounted);
+    socket.receive(
+      stateMessage(0, { results: [1], events: [roundEndedEvent] }),
+    );
+    await flushPromises();
+    expect(mounted.wrapper.text()).toContain('Round 1 is over');
+    expect(mounted.wrapper.text()).toContain('Your board');
+    expect(
+      mounted.wrapper.findAll('.offer__piece:not([disabled])').length,
+    ).toBeGreaterThan(0);
+
+    await clickButton(mounted.wrapper, 'Next round');
+    expect(mounted.wrapper.text()).not.toContain('Round 1 is over');
+    expect(mounted.wrapper.text()).toContain('Your board');
   });
 
   it.each([

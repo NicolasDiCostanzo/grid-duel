@@ -5,6 +5,7 @@ import type { RoomConfig } from '../room/config';
 import { useRoomMatch } from '../room/useRoomMatch';
 import FriendRoomScreen from './FriendRoomScreen.vue';
 import MatchScreen from './MatchScreen.vue';
+import MoveCountdown from './MoveCountdown.vue';
 import ResultScreen from './ResultScreen.vue';
 import RoomErrorPanel from './RoomErrorPanel.vue';
 import RoundEndPanel from './RoundEndPanel.vue';
@@ -67,15 +68,16 @@ function leave(): void {
     :rematch="false"
     @menu="leave"
   />
-  <RoundEndPanel
-    v-else-if="match.phase.value === 'round-end' && match.summary.value"
-    :summary="match.summary.value"
-    @next="match.nextRound"
-  />
   <template v-else-if="match.view.value">
+    <RoundEndPanel
+      v-if="match.summary.value"
+      :summary="match.summary.value"
+      @next="match.nextRound"
+    />
     <p v-if="match.error.value" class="flow__notice" role="alert">
       {{ t(`room.errors['${match.error.value.code}']`) }}
     </p>
+    <MoveCountdown :ends-at="match.moveEndsAt.value" />
     <MatchScreen
       :view="match.view.value"
       :thinking="
