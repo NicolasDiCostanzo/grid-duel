@@ -103,7 +103,11 @@ export class Room extends DurableObject<Env> {
       return;
     }
     if (attachment.seated) {
-      if (message.type === 'move' || message.type === 'leave') {
+      if (
+        message.type === 'move' ||
+        message.type === 'leave' ||
+        message.type === 'ready'
+      ) {
         await this.apply(socket, attachment.token, message);
         return;
       }

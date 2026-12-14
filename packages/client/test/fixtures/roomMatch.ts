@@ -26,6 +26,7 @@ export const stateMessage = (
     view: humanView({ player, ...viewOptions }),
     events,
     moveMsLeft,
+    gate: null,
   };
 };
 

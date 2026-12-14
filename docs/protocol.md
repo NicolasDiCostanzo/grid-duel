@@ -12,7 +12,7 @@ Status: epic 2.1 defines the messages and their validation. Behaviour marked "la
 
 ## Connection
 
-A client opens `wss://<server>/ws/<code>` for an existing room, or `/ws/new` to create one. The first message must be `hello`. The next message must be `create` on `/ws/new`, or `join` on `/ws/<code>` with a `code` equal to the one in the address. Once seated, a socket accepts only `move` and `leave`. Any other message is a `bad-message`: before the socket is seated it is answered with `error bad-message` and the socket is closed, after that only the error is sent. A message longer than 4096 characters is rejected as `bad-message`.
+A client opens `wss://<server>/ws/<code>` for an existing room, or `/ws/new` to create one. The first message must be `hello`. The next message must be `create` on `/ws/new`, or `join` on `/ws/<code>` with a `code` equal to the one in the address. Once seated, a socket accepts only `move`, `leave` and `ready`. Any other message is a `bad-message`: before the socket is seated it is answered with `error bad-message` and the socket is closed, after that only the error is sent. A message longer than 4096 characters is rejected as `bad-message`.
 
 ## Client to server
 
@@ -22,6 +22,7 @@ A client opens `wss://<server>/ws/<code>` for an existing room, or `/ws/new` to 
 | `create` | `boardSize` (`2x2` or `2x3`)        | Creates a room; the creator takes seat 0.                                                     |
 | `join`   | `code`                              | Joins a room as the second player (seat 1). The code is case-insensitive.                     |
 | `move`   | `pieceId`, `cell {column, row}`     | Places a piece. The shape is checked here, legality (offer, turn, bounds) by the engine.      |
+| `ready`  | none                                | The player has read the round summary and is ready for the next round (see Timers and forfeits). |
 | `leave`  | none                                | The player gives up on purpose (a "leave game" button). Before the match ends this is a forfeit. Closing the tab or losing the connection is not a `leave`: see Seat ownership. |
 
 ## Server to client
@@ -29,12 +30,12 @@ A client opens `wss://<server>/ws/<code>` for an existing room, or `/ws/new` to 
 | Message    | Fields                             | Meaning                                                                                  |
 | ---------- | ---------------------------------- | ---------------------------------------------------------------------------------------- |
 | `room`     | `code`, `seat` (0 or 1), `status`  | Sent after `create` or `join`, and whenever the status changes (`waiting`, `playing`, `ended`). |
-| `state`    | `view`, `events`, `moveMsLeft`     | The player's view of the game and the new engine events. Sent to each player after every accepted move, and on (re)connection. `moveMsLeft` is the time the player to move has left, in milliseconds, or `null` when no clock is running. It is relative, so the clocks of the server and the client need not agree. |
+| `state`    | `view`, `events`, `moveMsLeft`, `gate` | The player's view of the game and the new engine events. Sent to each player after every accepted move, and on (re)connection. `moveMsLeft` is the time the player to move has left, in milliseconds, or `null` when no clock is running. It is relative, so the clocks of the server and the client need not agree. `gate` is `null` except between two rounds, where it is `{ ready, opponentReady, msLeft }` (see Timers and forfeits). |
 | `opponent` | `connected`                        | The other seat's connection state.                                                       |
 | `ended`    | `winner`, `reason`                 | The match is over: `result` (played to the end) or `forfeit`.                            |
 | `error`    | `code`                             | A request was refused. The game state is unchanged.                                      |
 
-Error codes: `unknown-room` (no such code, or expired), `room-full` (both seats taken), `not-your-turn`, `illegal-move`, `bad-message`.
+Error codes: `unknown-room` (no such code, or expired), `room-full` (both seats taken), `not-your-turn`, `illegal-move`, `bad-message`, `round-pending` (a move was sent before the next round started).
 
 ## Flow
 
@@ -57,7 +58,7 @@ A seat is bound to the `token` of the player who took it. A connection that pres
 - A seat disconnected for 60 seconds forfeits. A player who returns before then (`hello`, then `join` with the same code) receives `room`, `opponent` and the current `state`, and the clock keeps running.
 - A forfeit ends the match with `ended` and `reason: forfeit`. Timeouts and forfeits are part of the game record.
 - A client that loses its connection while seated retries every second for 60 seconds, each time with `hello` then `join` for the same code. It gives up when the server refuses the seat or after the 60 seconds.
-- The server does not wait for a player to read the round summary: the clients show it without blocking the board.
+- When a round ends and the match goes on, the next round waits for both players. The server opens a gate of 30 seconds, during which no move clock runs and a `move` is refused with `round-pending`. Each player sends `ready` when they have read the summary. Every change of the gate (opening, a `ready`, closing) sends a `state` with no events to both players, whose `gate` says whether they and their opponent are ready and the time left. When both are ready, or the 30 seconds end, the next round starts without penalty for a player who did not click, the gate becomes `null` and the move clock starts. The 60 second disconnection limit keeps running during the gate. A player who returns gets the current gate. There is no gate after the last round: the match ends.
 
 ## Room code
 

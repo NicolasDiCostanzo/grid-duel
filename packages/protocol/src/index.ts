@@ -27,6 +27,7 @@ export const errorCodes = [
   'not-your-turn',
   'illegal-move',
   'bad-message',
+  'round-pending',
 ] as const;
 
 const clientMessage = v.variant('type', [
@@ -35,7 +36,15 @@ const clientMessage = v.variant('type', [
   v.strictObject({ type: v.literal('join'), code }),
   v.strictObject({ type: v.literal('move'), ...move.entries }),
   v.strictObject({ type: v.literal('leave') }),
+  v.strictObject({ type: v.literal('ready') }),
 ]);
+
+const milliseconds = v.pipe(v.number(), v.integer(), v.minValue(0));
+const roundGate = v.strictObject({
+  ready: v.boolean(),
+  opponentReady: v.boolean(),
+  msLeft: milliseconds,
+});
 
 const board = v.array(
   v.nullable(v.strictObject({ pieceId: v.string(), nullified: v.boolean() })),
@@ -96,7 +105,8 @@ const serverMessage = v.variant('type', [
     type: v.literal('state'),
     view: gameView,
     events: v.array(gameEvent),
-    moveMsLeft: v.nullable(v.pipe(v.number(), v.integer(), v.minValue(0))),
+    moveMsLeft: v.nullable(milliseconds),
+    gate: v.nullable(roundGate),
   }),
   v.strictObject({ type: v.literal('opponent'), connected: v.boolean() }),
   v.strictObject({
@@ -121,7 +131,9 @@ export type ServerMessage =
       view: GameView;
       events: readonly GameEvent[];
       moveMsLeft: number | null;
+      gate: RoundGate | null;
     };
+export type RoundGate = v.InferOutput<typeof roundGate>;
 export type ErrorCode = (typeof errorCodes)[number];
 export type ParseResult<T> =
   { ok: true; message: T } | { ok: false; error: { code: 'bad-message' } };

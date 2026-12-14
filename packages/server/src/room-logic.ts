@@ -81,6 +81,7 @@ const stateMessage = (
     view: view(game, seat),
     events,
     moveMsLeft: msLeft(room, clock),
+    gate: null,
   },
 });
 
@@ -409,6 +410,8 @@ export function step(
       return placeMove(room, seat, input, clock);
     case 'leave':
       return leave(room, seat);
+    case 'ready':
+      return { room, outputs: [] };
     case 'disconnect':
       return disconnect(room, seat, clock);
   }

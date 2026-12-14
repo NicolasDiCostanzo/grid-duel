@@ -8,6 +8,7 @@ export const validClientMessages = [
   ['join', { type: 'join', code: CODE }],
   ['move', { type: 'move', pieceId: 'sword', cell: { column: 1, row: 2 } }],
   ['leave', { type: 'leave' }],
+  ['ready', { type: 'ready' }],
 ] as const;
 
 export const acceptedMoveMsLeft = [null, 0, 30_000] as const;
@@ -19,6 +20,26 @@ export const rejectedMoveMsLeft = [
   ['a missing value', undefined],
 ] as const;
 
+export const acceptedGates = [
+  null,
+  { ready: false, opponentReady: true, msLeft: 30_000 },
+  { ready: true, opponentReady: true, msLeft: 0 },
+] as const;
+
+export const rejectedGates = [
+  ['a missing value', undefined],
+  [
+    'a ready flag that is not a boolean',
+    { ready: 'yes', opponentReady: false, msLeft: 1 },
+  ],
+  ['a negative time', { ready: false, opponentReady: false, msLeft: -1 }],
+  ['a missing opponent flag', { ready: false, msLeft: 1 }],
+  [
+    'an unknown field',
+    { ready: false, opponentReady: false, msLeft: 1, extra: 1 },
+  ],
+] as const;
+
 export const lowercaseJoin = { type: 'join', code: 'abc234' };
 
 export const invalidClientMessages = [
@@ -28,6 +49,7 @@ export const invalidClientMessages = [
   ['missing type', '{}'],
   ['unknown type', '{"type":"cheat"}'],
   ['server type sent by a client', '{"type":"state"}'],
+  ['ready with a field', '{"type":"ready","now":true}'],
   ['hello without token', '{"type":"hello"}'],
   ['hello with a short token', '{"type":"hello","token":"abc"}'],
   [
@@ -80,6 +102,7 @@ export const errorCodes = [
   'not-your-turn',
   'illegal-move',
   'bad-message',
+  'round-pending',
 ] as const;
 
 export const invalidServerMessages = [
