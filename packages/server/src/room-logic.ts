@@ -5,6 +5,7 @@ import {
   createGame,
   createRng,
   legalMoves,
+  replay,
   view,
   type BoardSize,
   type GameEvent,
@@ -164,6 +165,29 @@ export const roomRecord = (
   engineVersion: room.engineVersion,
 });
 
+const opponentOutput = (room: Room, to: PlayerId, clock?: Clock): Output => {
+  const seat = other(to);
+  const deadline = room.disconnectDeadlines[seat];
+  return {
+    to,
+    message: {
+      type: 'opponent',
+      connected: room.connected[seat],
+      returnMsLeft:
+        clock === undefined || deadline === null
+          ? null
+          : Math.max(0, deadline - clock.now),
+    },
+  };
+};
+
+const lastRoundEnd = (room: Room): GameEvent[] =>
+  room.gate === null
+    ? []
+    : replay(roomRecord(room))
+        .events.filter((event) => event.type === 'round-ended')
+        .slice(-1);
+
 function reconnect(room: Room, seat: PlayerId, clock?: Clock): Result {
   const next: Room = {
     ...withConnection(room, seat, true),
@@ -173,22 +197,18 @@ function reconnect(room: Room, seat: PlayerId, clock?: Clock): Result {
   const hasOpponent = next.tokens[opponent] !== null;
   const outputs: Output[] = [roomMessage(next, seat)];
   if (hasOpponent) {
-    outputs.push({
-      to: seat,
-      message: { type: 'opponent', connected: next.connected[opponent] },
-    });
+    outputs.push(opponentOutput(next, seat, clock));
   }
   if (next.game !== null) {
-    outputs.push(stateMessage(next, next.game, seat, [], clock));
+    outputs.push(
+      stateMessage(next, next.game, seat, lastRoundEnd(next), clock),
+    );
   }
   if (next.outcome !== null) {
     outputs.push({ to: seat, message: { type: 'ended', ...next.outcome } });
   }
   if (hasOpponent) {
-    outputs.push({
-      to: opponent,
-      message: { type: 'opponent', connected: true },
-    });
+    outputs.push(opponentOutput(next, opponent, clock));
   }
   return { room: next, outputs };
 }
@@ -199,9 +219,9 @@ function join(room: Room, token: string, clock?: Clock): Result {
   }
   const seat = seatOf(room, token);
   if (seat !== null) {
-    const limit = room.disconnectDeadlines[seat];
-    if (clock !== undefined && limit !== null && clock.now >= limit) {
-      const settled = forfeit(room, seat);
+    const absent = clock === undefined ? null : dueAbsentSeat(room, clock);
+    if (absent !== null) {
+      const settled = forfeit(room, absent);
       const back = reconnect(settled.room, seat, clock);
       return {
         room: back.room,
@@ -224,15 +244,19 @@ function join(room: Room, token: string, clock?: Clock): Result {
     connected: [room.connected[0], true],
     game,
     moveDeadline: deadlineFrom(clock),
+    disconnectDeadlines:
+      clock !== undefined && !room.connected[0]
+        ? [clock.now + clock.disconnectMs, null]
+        : room.disconnectDeadlines,
   };
   return {
     room: next,
     outputs: [
       roomMessage(next, 0),
-      { to: 0, message: { type: 'opponent', connected: true } },
+      opponentOutput(next, 0, clock),
       stateMessage(next, game, 0, [], clock),
       roomMessage(next, 1),
-      { to: 1, message: { type: 'opponent', connected: next.connected[0] } },
+      opponentOutput(next, 1, clock),
       stateMessage(next, game, 1, [], clock),
     ],
   };
@@ -462,7 +486,7 @@ function disconnect(room: Room, seat: PlayerId, clock?: Clock): Result {
   const outputs: Output[] =
     next.tokens[opponent] === null
       ? []
-      : [{ to: opponent, message: { type: 'opponent', connected: false } }];
+      : [opponentOutput(next, opponent, clock)];
   return { room: next, outputs };
 }
 

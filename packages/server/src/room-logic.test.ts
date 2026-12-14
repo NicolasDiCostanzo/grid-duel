@@ -79,6 +79,7 @@ describe('join', () => {
       expect(to(outputs, 1)).toContainEqual({
         type: 'opponent',
         connected: online,
+        returnMsLeft: null,
       });
     },
   );
@@ -223,7 +224,10 @@ describe('leave and disconnect', () => {
     expect(room.status).toBe('playing');
     expect(room.game).toEqual(before.game);
     expect(outputs).toEqual([
-      { to: 1, message: { type: 'opponent', connected: false } },
+      {
+        to: 1,
+        message: { type: 'opponent', connected: false, returnMsLeft: null },
+      },
     ]);
   });
 
@@ -238,7 +242,9 @@ describe('leave and disconnect', () => {
       moveMsLeft: null,
       gate: null,
     });
-    expect(to(outputs, 1)).toEqual([{ type: 'opponent', connected: true }]);
+    expect(to(outputs, 1)).toEqual([
+      { type: 'opponent', connected: true, returnMsLeft: null },
+    ]);
   });
 
   it('refuses another token for a disconnected seat', () => {

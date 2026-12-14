@@ -35,11 +35,11 @@ type Connection = 'idle' | 'connecting' | 'waiting' | 'playing' | 'error';
 
 const RETRY_MS = 1000;
 const RECONNECT_LIMIT_MS = 60_000;
-const OPPONENT_RETURN_MS = 60_000;
 
 const TRANSIENT_ERRORS: readonly ErrorCode[] = [
   'illegal-move',
   'not-your-turn',
+  'round-pending',
 ];
 
 export function useRoomMatch(options: RoomMatchOptions) {
@@ -56,6 +56,9 @@ export function useRoomMatch(options: RoomMatchOptions) {
   const view = shallowRef<GameView | null>(null);
   const opponentConnected = shallowRef<boolean | null>(null);
   const moveEndsAt = shallowRef<number | null>(null);
+  const gate =
+    shallowRef<Extract<ServerMessage, { type: 'state' }>['gate']>(null);
+  const gateEndsAt = shallowRef<number | null>(null);
   const opponentReturnBy = shallowRef<number | null>(null);
   const reconnecting = shallowRef(false);
   const summary = shallowRef<RoundSummary | null>(null);
@@ -63,7 +66,7 @@ export function useRoomMatch(options: RoomMatchOptions) {
   const error = shallowRef<RoomError | null>(null);
   let socket: RoomSocket | null = null;
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
-  let lostAt: number | null = null;
+  let giveUpTimer: ReturnType<typeof setTimeout> | undefined;
 
   const phase = computed(() => {
     if (result.value !== null && summary.value === null) return 'over';
@@ -74,7 +77,8 @@ export function useRoomMatch(options: RoomMatchOptions) {
 
   function stopRetrying(): void {
     clearTimeout(retryTimer);
-    lostAt = null;
+    clearTimeout(giveUpTimer);
+    giveUpTimer = undefined;
     reconnecting.value = false;
   }
 
@@ -98,6 +102,9 @@ export function useRoomMatch(options: RoomMatchOptions) {
         view.value = message.view;
         moveEndsAt.value =
           message.moveMsLeft === null ? null : now() + message.moveMsLeft;
+        gate.value = message.gate;
+        gateEndsAt.value =
+          message.gate === null ? null : now() + message.gate.msLeft;
         error.value = null;
         connection.value = 'playing';
         const ended = message.events.find(
@@ -109,14 +116,15 @@ export function useRoomMatch(options: RoomMatchOptions) {
             message.view.player,
             message.view.results.length,
           );
+        } else if (message.gate === null) {
+          summary.value = null;
         }
         break;
       }
       case 'opponent':
         opponentConnected.value = message.connected;
-        opponentReturnBy.value = message.connected
-          ? null
-          : now() + OPPONENT_RETURN_MS;
+        opponentReturnBy.value =
+          message.returnMsLeft === null ? null : now() + message.returnMsLeft;
         break;
       case 'ended':
         if (view.value === null) {
@@ -139,16 +147,15 @@ export function useRoomMatch(options: RoomMatchOptions) {
   }
 
   function lose(): void {
-    lostAt ??= now();
+    giveUpTimer ??= setTimeout(
+      () => fail({ code: 'connection-lost' }),
+      RECONNECT_LIMIT_MS,
+    );
     reconnecting.value = true;
     retryTimer = setTimeout(retry, RETRY_MS);
   }
 
   function retry(): void {
-    if (now() - (lostAt ?? 0) >= RECONNECT_LIMIT_MS) {
-      fail({ code: 'connection-lost' });
-      return;
-    }
     open(`/ws/${code.value}`, { type: 'join', code: code.value });
   }
 
@@ -202,6 +209,8 @@ export function useRoomMatch(options: RoomMatchOptions) {
     view.value = null;
     opponentConnected.value = null;
     moveEndsAt.value = null;
+    gate.value = null;
+    gateEndsAt.value = null;
     opponentReturnBy.value = null;
     summary.value = null;
     result.value = null;
@@ -234,7 +243,11 @@ export function useRoomMatch(options: RoomMatchOptions) {
     if (summary.value === null) {
       throw new Error('The round is not over');
     }
-    summary.value = null;
+    if (gate.value === null) {
+      summary.value = null;
+    } else {
+      socket?.send(JSON.stringify({ type: 'ready' }));
+    }
   }
 
   return {
@@ -244,6 +257,8 @@ export function useRoomMatch(options: RoomMatchOptions) {
     view,
     opponentConnected,
     moveEndsAt,
+    gate,
+    gateEndsAt,
     opponentReturnBy,
     reconnecting,
     summary,

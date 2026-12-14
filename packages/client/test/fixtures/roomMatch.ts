@@ -18,15 +18,21 @@ export const stateMessage = (
     events?: readonly unknown[];
     turn?: 0 | 1;
     moveMsLeft?: number | null;
+    gate?: { ready: boolean; opponentReady: boolean; msLeft: number } | null;
   } = {},
 ) => {
-  const { events = [], moveMsLeft = null, ...viewOptions } = options;
+  const {
+    events = [],
+    moveMsLeft = null,
+    gate = null,
+    ...viewOptions
+  } = options;
   return {
     type: 'state',
     view: humanView({ player, ...viewOptions }),
     events,
     moveMsLeft,
-    gate: null,
+    gate,
   };
 };
 
@@ -44,4 +50,10 @@ export const endings = [
 ] as const;
 
 export const fatalErrors = ['room-full', 'unknown-room'] as const;
-export const transientErrors = ['illegal-move', 'not-your-turn'] as const;
+export const transientErrors = [
+  'illegal-move',
+  'not-your-turn',
+  'round-pending',
+] as const;
+
+export const openGate = { ready: false, opponentReady: true, msLeft: 20_000 };

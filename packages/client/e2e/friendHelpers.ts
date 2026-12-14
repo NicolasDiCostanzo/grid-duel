@@ -14,12 +14,20 @@ export const noHorizontalScroll = async (page: Page) => {
   expect(overflow).toBeLessThanOrEqual(0);
 };
 
-async function act(page: Page): Promise<void> {
-  const next = page.getByRole('button', { name: 'Next round' });
-  if (await next.isVisible()) {
-    await next.click({ timeout: 1000 }).catch(() => undefined);
-    return;
+export async function playToRoundEnd(host: Page, guest: Page): Promise<void> {
+  const next = (page: Page) => page.getByRole('button', { name: 'Next round' });
+  for (let step = 0; step < 600; step++) {
+    if ((await next(host).isVisible()) && (await next(guest).isVisible())) {
+      return;
+    }
+    await playOnce(host);
+    await playOnce(guest);
+    await host.waitForTimeout(50);
   }
+  throw new Error('The first round did not end');
+}
+
+async function playOnce(page: Page): Promise<void> {
   const piece = page.locator('.offer__piece:enabled').first();
   if ((await piece.count()) > 0) {
     await piece.click({ timeout: 1000 }).catch(() => undefined);
@@ -29,6 +37,17 @@ async function act(page: Page): Promise<void> {
       .click({ timeout: 1000 })
       .catch(() => undefined);
   }
+}
+
+async function act(page: Page): Promise<void> {
+  const next = page.getByRole('button', { name: 'Next round' });
+  if (await next.isVisible()) {
+    if (await next.isEnabled()) {
+      await next.click({ timeout: 1000 }).catch(() => undefined);
+    }
+    return;
+  }
+  await playOnce(page);
 }
 
 export async function playBoth(host: Page, guest: Page): Promise<void> {

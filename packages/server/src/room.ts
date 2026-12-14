@@ -46,7 +46,7 @@ const DEFAULT_FINISHED_TTL_MS = 10 * 60 * 1000;
 
 const ttl = (value: string | undefined, fallback: number): number => {
   const parsed = value === undefined ? fallback : Number(value);
-  if (!Number.isFinite(parsed) || parsed <= 0) {
+  if (!Number.isInteger(parsed) || parsed <= 0) {
     throw new Error(`Invalid lifetime: ${value}`);
   }
   return parsed;
@@ -211,9 +211,11 @@ export class Room extends DurableObject<Env> {
     if (room === null) {
       return this.refuse(socket, this.attachment(socket), 'unknown-room');
     }
-    const result = step(room, token, input, this.clock());
+    const clock = this.clock();
+    const settled = expire(room, clock);
+    const result = step(settled.room, token, input, clock);
     await this.commit(result.room, room.status);
-    this.dispatch(result.room, result.outputs, socket);
+    this.dispatch(result.room, [...settled.outputs, ...result.outputs], socket);
   }
 
   private async disconnected(socket: WebSocket): Promise<void> {

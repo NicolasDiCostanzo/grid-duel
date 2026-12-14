@@ -108,7 +108,11 @@ const serverMessage = v.variant('type', [
     moveMsLeft: v.nullable(milliseconds),
     gate: v.nullable(roundGate),
   }),
-  v.strictObject({ type: v.literal('opponent'), connected: v.boolean() }),
+  v.strictObject({
+    type: v.literal('opponent'),
+    connected: v.boolean(),
+    returnMsLeft: v.nullable(v.pipe(v.number(), v.integer(), v.minValue(0))),
+  }),
   v.strictObject({
     type: v.literal('ended'),
     winner: player,

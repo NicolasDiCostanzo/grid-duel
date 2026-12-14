@@ -11,9 +11,21 @@ export const snapshot = (room: Room): StoredRoom => {
   return { ...rest, moves: game?.moves ?? [] };
 };
 
+const CLOCK_DEFAULTS = {
+  moveDeadline: null,
+  timeouts: [0, 0],
+  autoMoves: [],
+  disconnectDeadlines: [null, null],
+  gate: null,
+} as const;
+
 export function restoreRoom(stored: StoredRoom, runningVersion: string): Room {
   const { moves, ...rest } = stored;
-  const base = { ...rest, connected: [false, false] as const };
+  const base = {
+    ...CLOCK_DEFAULTS,
+    ...rest,
+    connected: [false, false] as const,
+  };
   if (stored.engineVersion !== runningVersion) {
     return { ...base, status: 'closed', game: null };
   }

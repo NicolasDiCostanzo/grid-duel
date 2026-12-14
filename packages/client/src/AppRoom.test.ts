@@ -4,6 +4,7 @@ import {
   CODE,
   SERVER,
   TOKEN,
+  openGate,
   roomMessage,
   roundEndedEvent,
   stateMessage,
@@ -126,22 +127,53 @@ describe('App with a server', () => {
     );
   });
 
-  it('shows the round summary above a board that stays playable', async () => {
+  it('shows the summary, the readiness of the opponent and a countdown above a frozen board', async () => {
     const mounted = mountRoomApp();
     const socket = await startPlaying(mounted);
     socket.receive(
-      stateMessage(0, { results: [1], events: [roundEndedEvent] }),
+      stateMessage(0, {
+        results: [1],
+        events: [roundEndedEvent],
+        gate: openGate,
+      }),
     );
     await flushPromises();
-    expect(mounted.wrapper.text()).toContain('Round 1 is over');
-    expect(mounted.wrapper.text()).toContain('Your board');
-    expect(
-      mounted.wrapper.findAll('.offer__piece:not([disabled])').length,
-    ).toBeGreaterThan(0);
+    const text = mounted.wrapper.text();
+    expect(text).toContain('Round 1 is over');
+    expect(text).toContain('Your opponent is ready.');
+    expect(text).toContain('Next round starts in 20 s.');
+    expect(text).toContain('Your board');
+    expect(mounted.wrapper.find('[inert]').exists()).toBe(true);
+  });
 
+  it('says ready on "Next round", then goes on when the server closes the gate', async () => {
+    const mounted = mountRoomApp();
+    const socket = await startPlaying(mounted);
+    socket.receive(
+      stateMessage(0, {
+        results: [1],
+        events: [roundEndedEvent],
+        gate: openGate,
+      }),
+    );
+    await flushPromises();
     await clickButton(mounted.wrapper, 'Next round');
+    expect(socket.sentMessages().at(-1)).toEqual({ type: 'ready' });
+    expect(mounted.wrapper.text()).toContain('Round 1 is over');
+
+    socket.receive(stateMessage(0, { results: [1] }));
+    await flushPromises();
     expect(mounted.wrapper.text()).not.toContain('Round 1 is over');
-    expect(mounted.wrapper.text()).toContain('Your board');
+    expect(mounted.wrapper.find('[inert]').exists()).toBe(false);
+  });
+
+  it('warns a player who leaves while offline that the forfeit will reach the opponent late', async () => {
+    const mounted = mountRoomApp();
+    const socket = await startPlaying(mounted);
+    socket.drop();
+    await flushPromises();
+    await clickButton(mounted.wrapper, 'Leave match');
+    expect(mounted.wrapper.text()).toContain('You are offline.');
   });
 
   it.each([
@@ -202,7 +234,11 @@ describe('App with a server', () => {
     const socket = await createRoom(mounted);
     socket.receive(roomMessage(0, 'playing'));
     socket.receive(stateMessage(0, { moveMsLeft: 12_000 }));
-    socket.receive({ type: 'opponent', connected: false });
+    socket.receive({
+      type: 'opponent',
+      connected: false,
+      returnMsLeft: 60_000,
+    });
     await flushPromises();
     expect(mounted.wrapper.findAll('[role="timer"]')).toHaveLength(2);
     socket.drop();
@@ -213,7 +249,11 @@ describe('App with a server', () => {
   it('shows how long the opponent has to come back', async () => {
     const mounted = mountRoomApp();
     const socket = await startPlaying(mounted);
-    socket.receive({ type: 'opponent', connected: false });
+    socket.receive({
+      type: 'opponent',
+      connected: false,
+      returnMsLeft: 60_000,
+    });
     await flushPromises();
     expect(mounted.wrapper.text()).toContain('Your opponent is disconnected.');
     expect(mounted.wrapper.text()).toContain(

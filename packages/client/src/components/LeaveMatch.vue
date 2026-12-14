@@ -2,6 +2,8 @@
 import { shallowRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+const { offline = false } = defineProps<{ offline?: boolean }>();
+
 const emit = defineEmits<{ leave: [] }>();
 
 const { t } = useI18n();
@@ -12,7 +14,9 @@ const asking = shallowRef(false);
 <template>
   <div class="leave">
     <template v-if="asking">
-      <p class="leave__ask" role="alert">{{ t('leave.ask') }}</p>
+      <p class="leave__ask" role="alert">
+        {{ t(offline ? 'leave.askOffline' : 'leave.ask') }}
+      </p>
       <div class="leave__actions">
         <button
           type="button"

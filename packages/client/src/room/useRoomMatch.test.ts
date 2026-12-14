@@ -7,6 +7,7 @@ import {
   fatalErrors,
   roomMessage,
   roundEndedEvent,
+  openGate,
   stateMessage,
   transientErrors,
 } from '../../test/fixtures/roomMatch';
@@ -136,9 +137,13 @@ describe('useRoomMatch', () => {
   it('follows the connection state of the opponent', () => {
     const { match, socket } = playing();
     expect(match.opponentConnected.value).toBeNull();
-    socket().receive({ type: 'opponent', connected: true });
+    socket().receive({ type: 'opponent', connected: true, returnMsLeft: null });
     expect(match.opponentConnected.value).toBe(true);
-    socket().receive({ type: 'opponent', connected: false });
+    socket().receive({
+      type: 'opponent',
+      connected: false,
+      returnMsLeft: 40_000,
+    });
     expect(match.opponentConnected.value).toBe(false);
   });
 
@@ -315,6 +320,16 @@ describe('reconnection', () => {
     expect(match.reconnecting.value).toBe(false);
   });
 
+  it('gives up after 60 seconds even when a retry socket never answers or closes', () => {
+    const { match, sockets } = dropped();
+    vi.advanceTimersByTime(1_000);
+    expect(sockets).toHaveLength(2);
+    vi.advanceTimersByTime(60_000);
+    expect(match.phase.value).toBe('error');
+    expect(match.error.value).toEqual({ code: 'connection-lost' });
+    expect(match.reconnecting.value).toBe(false);
+  });
+
   it('stops at once when the server refuses the seat', () => {
     const { match, sockets } = dropped();
     vi.advanceTimersByTime(1_000);
@@ -339,18 +354,64 @@ describe('reconnection', () => {
 
 describe('the opponent connection', () => {
   it.each([
-    ['disconnects', false, 65_000],
-    ['is back', true, null],
+    ['disconnects with 40 s left', false, 40_000, 45_000],
+    ['is back', true, null, null],
   ] as const)(
     'when the opponent %s, they return by %s',
-    (_name, connected, by) => {
+    (_name, connected, returnMsLeft, by) => {
       const { match, socket } = setup(() => 5_000);
       match.join(CODE);
       socket().open();
       socket().receive(roomMessage(0, 'playing'));
       socket().receive(stateMessage(0));
-      socket().receive({ type: 'opponent', connected });
+      socket().receive({ type: 'opponent', connected, returnMsLeft });
       expect(match.opponentReturnBy.value).toBe(by);
     },
   );
+});
+
+describe('the round gate', () => {
+  const atSummary = (gate: typeof openGate | null) => {
+    const context = setup(() => 5_000);
+    context.match.join(CODE);
+    context.socket().open();
+    context.socket().receive(roomMessage(0, 'playing'));
+    context
+      .socket()
+      .receive(
+        stateMessage(0, { results: [1], events: [roundEndedEvent], gate }),
+      );
+    return context;
+  };
+
+  it.each([
+    [openGate, 25_000],
+    [null, null],
+  ] as const)('with %j, the next round starts by %s', (gate, endsAt) => {
+    const { match } = atSummary(gate);
+    expect(match.gate.value).toEqual(gate);
+    expect(match.gateEndsAt.value).toBe(endsAt);
+  });
+
+  it('says ready on "next round" and keeps the summary while the gate is open', () => {
+    const { match, socket } = atSummary(openGate);
+    match.nextRound();
+    expect(socket().sentMessages().at(-1)).toEqual({ type: 'ready' });
+    expect(match.phase.value).toBe('round-end');
+  });
+
+  it('closes the summary when the server closes the gate', () => {
+    const { match, socket } = atSummary(openGate);
+    match.nextRound();
+    socket().receive(stateMessage(0, { results: [1] }));
+    expect(match.phase.value).toBe('playing');
+    expect(match.summary.value).toBeNull();
+  });
+
+  it('dismisses the summary of the last round on its own, without saying ready', () => {
+    const { match, socket } = atSummary(null);
+    match.nextRound();
+    expect(match.summary.value).toBeNull();
+    expect(socket().sentMessages()).not.toContainEqual({ type: 'ready' });
+  });
 });

@@ -3,7 +3,10 @@ import { onMounted, useTemplateRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { RoundSummary } from '../solo/useSoloMatch';
 
-const { summary } = defineProps<{ summary: RoundSummary }>();
+const { summary, gate = null } = defineProps<{
+  summary: RoundSummary;
+  gate?: { ready: boolean; opponentReady: boolean } | null;
+}>();
 
 const emit = defineEmits<{ next: [] }>();
 
@@ -32,10 +35,22 @@ onMounted(() => nextButton.value?.focus());
         })
       }}
     </p>
+    <p v-if="gate">
+      {{
+        t(
+          gate.ready
+            ? 'roundEnd.youReady'
+            : gate.opponentReady
+              ? 'roundEnd.opponentReady'
+              : 'roundEnd.opponentNotReady',
+        )
+      }}
+    </p>
     <button
       ref="nextButton"
       type="button"
       class="round-end__next"
+      :disabled="gate?.ready"
       @click="emit('next')"
     >
       {{ t('roundEnd.next') }}
@@ -83,5 +98,10 @@ onMounted(() => nextButton.value?.focus());
   color: var(--color-accent-text);
   font-weight: 700;
   cursor: pointer;
+}
+
+.round-end__next:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 </style>

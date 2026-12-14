@@ -46,7 +46,9 @@ describe('a disconnection', () => {
     expect(room.disconnectDeadlines).toEqual([null, null]);
     expect(room.status).toBe('playing');
     expect(typesTo(outputs, 1)).toEqual(['room', 'opponent', 'state']);
-    expect(to(outputs, 0)).toEqual([{ type: 'opponent', connected: true }]);
+    expect(to(outputs, 0)).toEqual([
+      { type: 'opponent', connected: true, returnMsLeft: null },
+    ]);
   });
 
   it('is not a forfeit before the limit', () => {
@@ -85,6 +87,58 @@ describe('a disconnection', () => {
       winner: 0,
       reason: 'forfeit',
     });
+  });
+});
+
+describe('a disconnection, told to the opponent', () => {
+  it('says how long the absent player has left', () => {
+    expect(to(away(1).outputs, 0)).toEqual([
+      { type: 'opponent', connected: false, returnMsLeft: DISCONNECT_MS },
+    ]);
+  });
+
+  it('says how long an absent opponent has left to a player who comes back', () => {
+    const bothAway = step(
+      away(0).room,
+      TOKENS[1],
+      { type: 'disconnect' },
+      CLOCK,
+    ).room;
+    const { outputs } = step(bothAway, TOKENS[1], join, at(CLOCK.now + 10_000));
+    expect(to(outputs, 1)).toContainEqual({
+      type: 'opponent',
+      connected: false,
+      returnMsLeft: DISCONNECT_MS - 10_000,
+    });
+  });
+});
+
+describe('a creator who is away when the second player joins', () => {
+  const awayCreator = () =>
+    step(create().room, TOKENS[0], { type: 'disconnect' }, CLOCK).room;
+
+  it('gets a limit as soon as the match starts', () => {
+    const { room, outputs } = step(awayCreator(), TOKENS[1], join, CLOCK);
+    expect(room.disconnectDeadlines).toEqual([LIMIT, null]);
+    expect(to(outputs, 1)).toContainEqual({
+      type: 'opponent',
+      connected: false,
+      returnMsLeft: DISCONNECT_MS,
+    });
+  });
+});
+
+describe('two absent players', () => {
+  it('settles the one whose limit passed first, when the other comes back', () => {
+    const firstAway = away(0).room;
+    const bothAway = step(
+      firstAway,
+      TOKENS[1],
+      { type: 'disconnect' },
+      at(CLOCK.now + 5_000),
+    ).room;
+    const { room } = step(bothAway, TOKENS[1], join, at(LIMIT + 10_000));
+    expect(room.outcome).toEqual({ winner: 1, reason: 'forfeit' });
   });
 });
 

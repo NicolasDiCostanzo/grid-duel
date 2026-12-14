@@ -13,7 +13,7 @@ import {
   turnOf,
 } from '../test/room-helpers';
 import { CLOCK, TOKENS } from '../test/fixtures/room';
-import { expire, step, type Room } from './room-logic';
+import { expire, nextDeadline, step, type Room } from './room-logic';
 import { restoreRoom, snapshot } from './room-storage';
 
 const midMatch = (): Room => {
@@ -50,6 +50,28 @@ describe('snapshot and restoreRoom', () => {
       ...room,
       connected: [false, false],
     });
+  });
+
+  it('gives the clock fields their defaults for a room stored before they existed', () => {
+    const stored = JSON.parse(JSON.stringify(snapshot(midMatch())));
+    for (const field of [
+      'moveDeadline',
+      'timeouts',
+      'autoMoves',
+      'disconnectDeadlines',
+      'gate',
+    ]) {
+      delete stored[field];
+    }
+    const restored = restoreRoom(stored, ENGINE_VERSION);
+    expect(restored).toMatchObject({
+      moveDeadline: null,
+      timeouts: [0, 0],
+      autoMoves: [],
+      disconnectDeadlines: [null, null],
+      gate: null,
+    });
+    expect(nextDeadline(restored)).toBeNull();
   });
 
   it('keeps the seed, the moves and the engine version in the stored form', () => {

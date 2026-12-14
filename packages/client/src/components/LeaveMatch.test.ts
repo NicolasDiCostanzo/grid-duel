@@ -28,6 +28,14 @@ describe('LeaveMatch', () => {
     expect(wrapper.emitted('leave')).toBeUndefined();
   });
 
+  it('warns that the forfeit reaches the opponent late when the player is offline', async () => {
+    const wrapper = mountWithI18n(LeaveMatch, { props: { offline: true } });
+    await click(wrapper, 'Leave match');
+    expect(wrapper.get('[role="alert"]').text()).toBe(
+      'You are offline. Leaving forfeits the match, but your opponent will only see it within a minute.',
+    );
+  });
+
   it('goes back to the leave button when the player keeps playing', async () => {
     const wrapper = mountWithI18n(LeaveMatch);
     await click(wrapper, 'Leave match');

@@ -41,11 +41,14 @@ export const en = {
       'bad-message': 'The game sent something the server did not understand.',
       'illegal-move': 'The server refused this move.',
       'not-your-turn': 'It is not your turn.',
+      'round-pending': 'Wait for your opponent to continue.',
     },
   },
   leave: {
     start: 'Leave match',
     ask: 'Leave the match? You forfeit and your opponent wins.',
+    askOffline:
+      'You are offline. Leaving forfeits the match, but your opponent will only see it within a minute.',
     confirm: 'Forfeit the match',
     stay: 'Keep playing',
   },
@@ -79,6 +82,10 @@ export const en = {
     drawn: 'The round is drawn.',
     score: 'Points: you {you}, opponent {opponent}',
     next: 'Next round',
+    opponentReady: 'Your opponent is ready.',
+    opponentNotReady: 'Your opponent has not clicked yet.',
+    youReady: 'You are ready.',
+    countdown: 'Next round starts in {seconds} s.',
   },
   result: {
     title: 'Match over',

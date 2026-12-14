@@ -89,8 +89,14 @@ export const invalidClientMessages = [
 export const validServerMessages = [
   ['room waiting', { type: 'room', code: CODE, seat: 0, status: 'waiting' }],
   ['room playing', { type: 'room', code: CODE, seat: 1, status: 'playing' }],
-  ['opponent connected', { type: 'opponent', connected: true }],
-  ['opponent gone', { type: 'opponent', connected: false }],
+  [
+    'opponent connected',
+    { type: 'opponent', connected: true, returnMsLeft: null },
+  ],
+  [
+    'opponent gone',
+    { type: 'opponent', connected: false, returnMsLeft: 60_000 },
+  ],
   ['ended by result', { type: 'ended', winner: 0, reason: 'result' }],
   ['ended by forfeit', { type: 'ended', winner: 1, reason: 'forfeit' }],
   ['error illegal move', { type: 'error', code: 'illegal-move' }],
@@ -111,6 +117,11 @@ export const invalidServerMessages = [
   ['seat 2', { type: 'room', code: CODE, seat: 2, status: 'waiting' }],
   ['unknown status', { type: 'room', code: CODE, seat: 0, status: 'idle' }],
   ['unknown error code', { type: 'error', code: 'oops' }],
+  ['opponent without the return time', { type: 'opponent', connected: false }],
+  [
+    'opponent with a negative return time',
+    { type: 'opponent', connected: false, returnMsLeft: -1 },
+  ],
   ['ended without winner', { type: 'ended', reason: 'result' }],
   ['ended with unknown reason', { type: 'ended', winner: 0, reason: 'x' }],
 ] as const;

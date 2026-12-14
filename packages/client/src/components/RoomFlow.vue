@@ -76,6 +76,7 @@ function leave(): void {
     <RoundEndPanel
       v-if="match.summary.value"
       :summary="match.summary.value"
+      :gate="match.gate.value"
       @next="match.nextRound"
     />
     <p v-if="match.error.value" class="flow__notice" role="alert">
@@ -86,13 +87,18 @@ function leave(): void {
       :ends-at="match.moveEndsAt.value"
     />
     <MoveCountdown
+      v-if="!match.reconnecting.value && match.gate.value"
+      :ends-at="match.gateEndsAt.value"
+      message="roundEnd.countdown"
+    />
+    <MoveCountdown
       v-if="
         !match.reconnecting.value && match.opponentConnected.value === false
       "
       :ends-at="match.opponentReturnBy.value"
       message="match.opponentReturn"
     />
-    <div :inert="match.reconnecting.value">
+    <div :inert="match.reconnecting.value || match.gate.value !== null">
       <MatchScreen
         :view="match.view.value"
         :thinking="
@@ -103,7 +109,7 @@ function leave(): void {
         @play="match.play"
       />
     </div>
-    <LeaveMatch @leave="leave" />
+    <LeaveMatch :offline="match.reconnecting.value" @leave="leave" />
   </template>
 </template>
 

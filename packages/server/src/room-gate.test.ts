@@ -12,7 +12,13 @@ import {
   to,
   turnOf,
 } from '../test/room-helpers';
-import { expire, nextDeadline, step, type Output } from './room-logic';
+import {
+  expire,
+  nextDeadline,
+  step,
+  type Output,
+  type Room,
+} from './room-logic';
 
 const at = (now: number) => ({ ...CLOCK, now });
 const gated = () => playToRoundEnd(startedWithClock(), CLOCK);
@@ -22,6 +28,34 @@ const gateSeenBy = (outputs: Output[], seat: 0 | 1) =>
   to(outputs, seat).flatMap((message) =>
     message.type === 'state' ? [message.gate] : [],
   );
+
+const eventsSeenBy = (outputs: Output[], seat: 0 | 1) =>
+  to(outputs, seat).flatMap((message) =>
+    message.type === 'state' ? message.events : [],
+  );
+
+const comeBack = (room: Room, seat: 0 | 1) =>
+  step(
+    step(room, TOKENS[seat], { type: 'disconnect' }, CLOCK).room,
+    TOKENS[seat],
+    join,
+    CLOCK,
+  ).outputs;
+
+describe('a player who comes back while the gate is open', () => {
+  it('gets the round-ended event again, to rebuild the summary', () => {
+    const { room, outputs } = gated();
+    const ended = eventsSeenBy(outputs, 0).filter(
+      (event) => event.type === 'round-ended',
+    );
+    expect(ended).toHaveLength(1);
+    expect(eventsSeenBy(comeBack(room, 0), 0)).toEqual(ended);
+  });
+
+  it('gets no event when no gate is open', () => {
+    expect(eventsSeenBy(comeBack(startedWithClock(), 0), 0)).toEqual([]);
+  });
+});
 
 describe('the round gate', () => {
   it('opens when a round ends and the match goes on, without a move clock', () => {
