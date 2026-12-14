@@ -81,9 +81,14 @@ function leave(): void {
     <p v-if="match.error.value" class="flow__notice" role="alert">
       {{ t(`room.errors['${match.error.value.code}']`) }}
     </p>
-    <MoveCountdown :ends-at="match.moveEndsAt.value" />
     <MoveCountdown
-      v-if="match.opponentConnected.value === false"
+      v-if="!match.reconnecting.value"
+      :ends-at="match.moveEndsAt.value"
+    />
+    <MoveCountdown
+      v-if="
+        !match.reconnecting.value && match.opponentConnected.value === false
+      "
       :ends-at="match.opponentReturnBy.value"
       message="match.opponentReturn"
     />

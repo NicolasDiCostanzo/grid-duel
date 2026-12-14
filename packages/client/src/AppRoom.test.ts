@@ -197,6 +197,19 @@ describe('App with a server', () => {
     expect(mounted.wrapper.find('[inert]').exists()).toBe(true);
   });
 
+  it('hides the clocks while reconnecting, since the player cannot know the time left', async () => {
+    const mounted = mountRoomApp();
+    const socket = await createRoom(mounted);
+    socket.receive(roomMessage(0, 'playing'));
+    socket.receive(stateMessage(0, { moveMsLeft: 12_000 }));
+    socket.receive({ type: 'opponent', connected: false });
+    await flushPromises();
+    expect(mounted.wrapper.findAll('[role="timer"]')).toHaveLength(2);
+    socket.drop();
+    await flushPromises();
+    expect(mounted.wrapper.findAll('[role="timer"]')).toHaveLength(0);
+  });
+
   it('shows how long the opponent has to come back', async () => {
     const mounted = mountRoomApp();
     const socket = await startPlaying(mounted);
