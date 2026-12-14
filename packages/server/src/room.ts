@@ -7,9 +7,11 @@ import {
 import { DurableObject } from 'cloudflare:workers';
 import { randomSeed } from './room-codes';
 import {
+  DEFAULT_DISCONNECT_MS,
   DEFAULT_MOVE_MS,
   createRoom,
   expire,
+  nextDeadline,
   step,
   type Clock,
   type Input,
@@ -23,6 +25,7 @@ export type Env = {
   WAITING_TTL_MS?: string;
   FINISHED_TTL_MS?: string;
   MOVE_MS?: string;
+  DISCONNECT_MS?: string;
 };
 
 type Attachment = {
@@ -146,6 +149,7 @@ export class Room extends DurableObject<Env> {
     return {
       now: Date.now(),
       moveMs: ttl(this.env.MOVE_MS, DEFAULT_MOVE_MS),
+      disconnectMs: ttl(this.env.DISCONNECT_MS, DEFAULT_DISCONNECT_MS),
     };
   }
 
@@ -237,8 +241,9 @@ export class Room extends DurableObject<Env> {
       return;
     }
     await this.ctx.storage.put(STORAGE_KEY, snapshot(room));
-    if (room.status === 'playing' && room.moveDeadline !== null) {
-      await this.ctx.storage.setAlarm(room.moveDeadline);
+    const due = nextDeadline(room);
+    if (room.status === 'playing' && due !== null) {
+      await this.ctx.storage.setAlarm(due);
     } else if (previous === null) {
       await this.ctx.storage.setAlarm(
         Date.now() + ttl(this.env.WAITING_TTL_MS, DEFAULT_WAITING_TTL_MS),

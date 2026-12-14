@@ -22,7 +22,7 @@ const deadlineOf = (room: Room): number => {
 };
 
 const timeOut = (room: Room) =>
-  expire(room, { now: deadlineOf(room), moveMs: MOVE_MS });
+  expire(room, { ...CLOCK, now: deadlineOf(room) });
 
 const timeLeft = (outputs: ReturnType<typeof step>['outputs'], seat: 0 | 1) =>
   to(outputs, seat).flatMap((message) =>
@@ -39,7 +39,7 @@ describe('the move clock', () => {
 
   it('restarts after an accepted move', () => {
     const room = startedWithClock();
-    const later = { now: CLOCK.now + 10_000, moveMs: MOVE_MS };
+    const later = { ...CLOCK, now: CLOCK.now + 10_000 };
     const result = step(
       room,
       TOKENS[turnOf(room)],
@@ -58,8 +58,8 @@ describe('the move clock', () => {
       CLOCK,
     );
     const back = step(away.room, TOKENS[0], join, {
+      ...CLOCK,
       now: CLOCK.now + 12_000,
-      moveMs: MOVE_MS,
     });
     expect(timeLeft(back.outputs, 0)).toEqual([MOVE_MS - 12_000]);
   });
@@ -68,10 +68,7 @@ describe('the move clock', () => {
 describe('a timeout', () => {
   it('does nothing before the deadline', () => {
     const room = startedWithClock();
-    const result = expire(room, {
-      now: deadlineOf(room) - 1,
-      moveMs: MOVE_MS,
-    });
+    const result = expire(room, { ...CLOCK, now: deadlineOf(room) - 1 });
     expect(result).toEqual({ room, outputs: [] });
   });
 

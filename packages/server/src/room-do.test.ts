@@ -2,6 +2,7 @@ import type { ServerMessage } from '@game/protocol';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   CODE_PATTERN,
+  SHORT_DISCONNECT,
   SHORT_MOVE_CLOCK,
   SHORT_TTL,
   STRANGER,
@@ -11,6 +12,7 @@ import {
   wrongModeMessages,
 } from '../test/fixtures/room';
 import {
+  pause,
   quiet,
   startServer,
   until,
@@ -320,5 +322,46 @@ describe('move timer', () => {
       'forfeit',
       'forfeit',
     ]);
+  });
+});
+
+describe('disconnection', () => {
+  let server: Server;
+
+  beforeAll(async () => {
+    server = await startServer(SHORT_DISCONNECT);
+  }, 30_000);
+
+  afterAll(async () => {
+    await server.close();
+  });
+
+  const opponentAway = (client: Client) =>
+    client.waitFor(
+      (message) => message.type === 'opponent' && !message.connected,
+    );
+
+  it('forfeits a player who stays away past the limit', async () => {
+    const { host: first, guest: second } = await startMatch(server);
+    second.close();
+    await opponentAway(first);
+    expect(await first.waitFor(isType('ended'))).toMatchObject({
+      winner: 0,
+      reason: 'forfeit',
+    });
+  });
+
+  it('lets a player come back before the limit and keeps the match going', async () => {
+    const { host: first, code } = await startMatch(server);
+    const second = await guest(server, code);
+    await second.waitFor(isType('room'));
+    second.close();
+    await opponentAway(first);
+    const back = await guest(server, code);
+    expect(await back.waitFor(isType('room'))).toMatchObject({
+      status: 'playing',
+    });
+    await pause(500);
+    expect(first.log.some((message) => message.type === 'ended')).toBe(false);
   });
 });

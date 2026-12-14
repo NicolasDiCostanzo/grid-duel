@@ -11,7 +11,7 @@ import {
   startedWithClock,
   turnOf,
 } from '../test/room-helpers';
-import { CLOCK, MOVE_MS, TOKENS } from '../test/fixtures/room';
+import { CLOCK, TOKENS } from '../test/fixtures/room';
 import { expire, step, type Room } from './room-logic';
 import { restoreRoom, snapshot } from './room-storage';
 
@@ -22,16 +22,18 @@ const midMatch = (): Room => {
 
 const afterTimeout = (): Room => {
   const room = startedWithClock();
-  return expire(room, {
-    now: (room.moveDeadline ?? CLOCK.now) + 1,
-    moveMs: MOVE_MS,
-  }).room;
+  return expire(room, { ...CLOCK, now: (room.moveDeadline ?? CLOCK.now) + 1 })
+    .room;
 };
+
+const afterDisconnection = (): Room =>
+  step(startedWithClock(), TOKENS[1], { type: 'disconnect' }, CLOCK).room;
 
 const rooms = [
   ['a waiting room', () => create().room],
   ['a match in progress', midMatch],
   ['a match after a timeout', afterTimeout],
+  ['a match with a disconnected player', afterDisconnection],
   ['a finished match', () => playToEnd(started()).room],
 ] as const;
 
