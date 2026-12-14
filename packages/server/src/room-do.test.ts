@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   CODE_PATTERN,
   SHORT_DISCONNECT,
+  SHORT_GATE,
   SHORT_MOVE_CLOCK,
   SHORT_TTL,
   STRANGER,
@@ -55,19 +56,20 @@ async function startMatch(server: Server) {
   return { host: first.client, guest: second, code: first.code };
 }
 
-async function playToEnd(players: Client[]) {
+async function playToEnd(players: Client[], stopAt: 'end' | 'gate' = 'end') {
   const answered = new Map<Client, number>();
   const ready = (client: Client) => {
     const all = states(client);
     const last = all.at(-1);
-    return last !== undefined &&
-      last.view.moves.length > 0 &&
-      answered.get(client) !== all.length
+    const waiting = last?.gate ? !last.gate.ready : last?.view.moves.length;
+    return last !== undefined && waiting && answered.get(client) !== all.length
       ? last
       : undefined;
   };
   const over = () =>
-    players.every((client) => client.log.some(isType('ended')));
+    stopAt === 'gate'
+      ? players.some((client) => states(client).at(-1)?.gate != null)
+      : players.every((client) => client.log.some(isType('ended')));
   for (;;) {
     const mover = await until(
       () =>
@@ -78,11 +80,15 @@ async function playToEnd(players: Client[]) {
       return;
     }
     const last = ready(mover);
+    answered.set(mover, states(mover).length);
+    if (last?.gate) {
+      mover.send({ type: 'ready' });
+      continue;
+    }
     const first = last?.view.moves[0];
     if (first === undefined) {
       throw new Error('A player to move has no legal move');
     }
-    answered.set(mover, states(mover).length);
     mover.send({ type: 'move', pieceId: first.pieceId, cell: first.cell });
   }
 }
@@ -363,5 +369,29 @@ describe('disconnection', () => {
     });
     await pause(500);
     expect(first.log.some((message) => message.type === 'ended')).toBe(false);
+  });
+});
+
+describe('round gate', () => {
+  let server: Server;
+
+  beforeAll(async () => {
+    server = await startServer(SHORT_GATE);
+  }, 30_000);
+
+  afterAll(async () => {
+    await server.close();
+  });
+
+  it('starts the next round by itself when nobody clicks ready in time', async () => {
+    const { host: first, guest: second } = await startMatch(server);
+    await playToEnd([first, second], 'gate');
+    const opened = (client: Client) =>
+      until(() => states(client).find((state) => state.gate !== null));
+    await Promise.all([opened(first), opened(second)]);
+    const closed = (client: Client) =>
+      until(() => states(client).at(-1)?.gate === null);
+    await Promise.all([closed(first), closed(second)]);
+    expect(states(first).at(-1)?.moveMsLeft).toBeGreaterThan(0);
   });
 });

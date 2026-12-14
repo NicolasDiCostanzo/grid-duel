@@ -1,4 +1,8 @@
-import { DEFAULT_DISCONNECT_MS, DEFAULT_MOVE_MS } from '../../src/room-logic';
+import {
+  DEFAULT_DISCONNECT_MS,
+  DEFAULT_GATE_MS,
+  DEFAULT_MOVE_MS,
+} from '../../src/room-logic';
 
 export const CODE = 'ABC234';
 export const SEED = '0123456789abcdef0123456789abcdef';
@@ -31,10 +35,13 @@ export const forfeits = [
 export const CODE_PATTERN = /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6}$/;
 export const MOVE_MS = DEFAULT_MOVE_MS;
 export const DISCONNECT_MS = DEFAULT_DISCONNECT_MS;
+export const GATE_MS = DEFAULT_GATE_MS;
+export const SHORT_GATE = { GATE_MS: '200' };
 export const CLOCK = {
   now: 1_000,
   moveMs: MOVE_MS,
   disconnectMs: DISCONNECT_MS,
+  gateMs: GATE_MS,
 };
 export const SHORT_DISCONNECT = { DISCONNECT_MS: '300' };
 

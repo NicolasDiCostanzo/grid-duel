@@ -5,7 +5,13 @@ import {
   type PlayerId,
 } from '@game/engine';
 import type { ClientMessage } from '@game/protocol';
-import { createRoom, step, type Output, type Room } from '../src/room-logic';
+import {
+  createRoom,
+  step,
+  type Clock,
+  type Output,
+  type Room,
+} from '../src/room-logic';
 import { CLOCK, CODE, ENGINE_VERSION, SEED, TOKENS } from './fixtures/room';
 
 export const join: ClientMessage = { type: 'join', code: CODE };
@@ -58,14 +64,48 @@ export const to = (outputs: Output[], seat: Output['to']) =>
 export const typesTo = (outputs: Output[], seat: Output['to']) =>
   to(outputs, seat).map((message) => message.type);
 
-export const playToEnd = (room: Room) => {
+export const ready: ClientMessage = { type: 'ready' };
+
+const roundEnded = (outputs: Output[]) =>
+  outputs.some(
+    (output) =>
+      output.message.type === 'state' &&
+      output.message.events.some((event) => event.type === 'round-ended'),
+  );
+
+export const playToRoundEnd = (room: Room, clock: Clock) => {
   let current = room;
-  const outputs: Output[] = [];
-  while (current.status === 'playing') {
+  for (;;) {
     const result = step(
       current,
       TOKENS[turnOf(current)],
       move(nextMove(current)),
+      clock,
+    );
+    current = result.room;
+    if (roundEnded(result.outputs)) {
+      return result;
+    }
+  }
+};
+
+export const playToEnd = (room: Room, clock?: Clock) => {
+  let current = room;
+  const outputs: Output[] = [];
+  while (current.status === 'playing') {
+    if (current.gate) {
+      for (const seat of [0, 1] as const) {
+        const result = step(current, TOKENS[seat], ready, clock);
+        current = result.room;
+        outputs.push(...result.outputs);
+      }
+      continue;
+    }
+    const result = step(
+      current,
+      TOKENS[turnOf(current)],
+      move(nextMove(current)),
+      clock,
     );
     current = result.room;
     outputs.push(...result.outputs);

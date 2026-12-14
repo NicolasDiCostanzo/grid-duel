@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ENGINE_VERSION, STRANGER } from '../test/fixtures/room';
 import {
   create,
+  playToRoundEnd,
   gameOf,
   join,
   nextMove,
@@ -29,11 +30,15 @@ const afterTimeout = (): Room => {
 const afterDisconnection = (): Room =>
   step(startedWithClock(), TOKENS[1], { type: 'disconnect' }, CLOCK).room;
 
+const betweenRounds = (): Room =>
+  playToRoundEnd(startedWithClock(), CLOCK).room;
+
 const rooms = [
   ['a waiting room', () => create().room],
   ['a match in progress', midMatch],
   ['a match after a timeout', afterTimeout],
   ['a match with a disconnected player', afterDisconnection],
+  ['a match between two rounds', betweenRounds],
   ['a finished match', () => playToEnd(started()).room],
 ] as const;
 

@@ -8,6 +8,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { randomSeed } from './room-codes';
 import {
   DEFAULT_DISCONNECT_MS,
+  DEFAULT_GATE_MS,
   DEFAULT_MOVE_MS,
   createRoom,
   expire,
@@ -26,6 +27,7 @@ export type Env = {
   FINISHED_TTL_MS?: string;
   MOVE_MS?: string;
   DISCONNECT_MS?: string;
+  GATE_MS?: string;
 };
 
 type Attachment = {
@@ -154,6 +156,7 @@ export class Room extends DurableObject<Env> {
       now: Date.now(),
       moveMs: ttl(this.env.MOVE_MS, DEFAULT_MOVE_MS),
       disconnectMs: ttl(this.env.DISCONNECT_MS, DEFAULT_DISCONNECT_MS),
+      gateMs: ttl(this.env.GATE_MS, DEFAULT_GATE_MS),
     };
   }
 
