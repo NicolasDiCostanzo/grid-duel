@@ -5,7 +5,10 @@ import { secondsLeft } from '../match/countdown';
 
 const TICK_MS = 250;
 
-const { endsAt } = defineProps<{ endsAt: number | null }>();
+const { endsAt, message = 'match.timeLeft' } = defineProps<{
+  endsAt: number | null;
+  message?: string;
+}>();
 
 const { t } = useI18n();
 
@@ -23,7 +26,7 @@ onBeforeUnmount(() => clearInterval(timer));
 
 <template>
   <p v-if="endsAt !== null" class="countdown" role="timer">
-    {{ t('match.timeLeft', { seconds: secondsLeft(endsAt, now) }) }}
+    {{ t(message, { seconds: secondsLeft(endsAt, now) }) }}
   </p>
 </template>
 

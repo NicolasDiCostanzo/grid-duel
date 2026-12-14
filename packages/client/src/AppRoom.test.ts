@@ -176,15 +176,49 @@ describe('App with a server', () => {
     },
   );
 
-  it('shows only the error, not the match, when the connection is lost during the match', async () => {
+  it('shows only the error, not the match, when the server sends something unexpected during the match', async () => {
+    const mounted = mountRoomApp();
+    const socket = await startPlaying(mounted);
+    socket.receive({ type: 'cheat' });
+    await flushPromises();
+    expect(mounted.wrapper.text()).toContain(
+      'The server sent something unexpected.',
+    );
+    expect(mounted.wrapper.text()).not.toContain('Your board');
+  });
+
+  it('tells the player the connection is being restored and freezes the board', async () => {
     const mounted = mountRoomApp();
     const socket = await startPlaying(mounted);
     socket.drop();
     await flushPromises();
+    expect(mounted.wrapper.text()).toContain('Reconnecting to the server.');
+    expect(mounted.wrapper.text()).toContain('Your board');
+    expect(mounted.wrapper.find('[inert]').exists()).toBe(true);
+  });
+
+  it('shows how long the opponent has to come back', async () => {
+    const mounted = mountRoomApp();
+    const socket = await startPlaying(mounted);
+    socket.receive({ type: 'opponent', connected: false });
+    await flushPromises();
+    expect(mounted.wrapper.text()).toContain('Your opponent is disconnected.');
     expect(mounted.wrapper.text()).toContain(
-      'The connection to the server was lost.',
+      'Your opponent has 60 s to come back.',
     );
-    expect(mounted.wrapper.text()).not.toContain('Your board');
+  });
+
+  it('asks before leaving a match, then forfeits and goes back to the menu', async () => {
+    const mounted = mountRoomApp();
+    const socket = await startPlaying(mounted);
+    await clickButton(mounted.wrapper, 'Leave match');
+    expect(mounted.wrapper.text()).toContain(
+      'Leave the match? You forfeit and your opponent wins.',
+    );
+    await clickButton(mounted.wrapper, 'Forfeit the match');
+    expect(socket.sentMessages().at(-1)).toEqual({ type: 'leave' });
+    expect(socket.closed).toBe(true);
+    expect(mounted.wrapper.text()).toContain('Board size');
   });
 
   it.each(roomErrorTexts.slice(0, 2))(

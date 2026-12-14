@@ -30,6 +30,7 @@ export const en = {
   },
   room: {
     connecting: 'Connecting to the server.',
+    reconnecting: 'Connection lost. Reconnecting to the server.',
     menu: 'Back to menu',
     errors: {
       'room-full': 'This room is already full.',
@@ -41,6 +42,12 @@ export const en = {
       'illegal-move': 'The server refused this move.',
       'not-your-turn': 'It is not your turn.',
     },
+  },
+  leave: {
+    start: 'Leave match',
+    ask: 'Leave the match? You forfeit and your opponent wins.',
+    confirm: 'Forfeit the match',
+    stay: 'Keep playing',
   },
   match: {
     round: 'Round {n}',
@@ -57,6 +64,7 @@ export const en = {
     botError: 'The opponent could not play. Start a new match.',
     opponentAway: 'Your opponent is disconnected.',
     timeLeft: 'Time left: {seconds} s',
+    opponentReturn: 'Your opponent has {seconds} s to come back.',
   },
   cell: {
     empty: 'Empty square, column {column}, row {row}, duel {duel}',

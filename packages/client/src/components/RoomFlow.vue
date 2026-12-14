@@ -4,6 +4,7 @@ import { joinLink } from '../room/links';
 import type { RoomConfig } from '../room/config';
 import { useRoomMatch } from '../room/useRoomMatch';
 import FriendRoomScreen from './FriendRoomScreen.vue';
+import LeaveMatch from './LeaveMatch.vue';
 import MatchScreen from './MatchScreen.vue';
 import MoveCountdown from './MoveCountdown.vue';
 import ResultScreen from './ResultScreen.vue';
@@ -33,6 +34,9 @@ function leave(): void {
   <h1 v-if="match.phase.value !== 'over'" class="flow__title">
     {{ t('product.name') }}
   </h1>
+  <p v-if="match.reconnecting.value" class="flow__notice" role="status">
+    {{ t('room.reconnecting') }}
+  </p>
   <FriendRoomScreen
     v-if="match.phase.value === 'idle'"
     :initial-code="room.joinCode ?? ''"
@@ -78,15 +82,23 @@ function leave(): void {
       {{ t(`room.errors['${match.error.value.code}']`) }}
     </p>
     <MoveCountdown :ends-at="match.moveEndsAt.value" />
-    <MatchScreen
-      :view="match.view.value"
-      :thinking="
-        match.view.value.currentPlayer !== null &&
-        match.view.value.currentPlayer !== match.view.value.player
-      "
-      :opponent-connected="match.opponentConnected.value"
-      @play="match.play"
+    <MoveCountdown
+      v-if="match.opponentConnected.value === false"
+      :ends-at="match.opponentReturnBy.value"
+      message="match.opponentReturn"
     />
+    <div :inert="match.reconnecting.value">
+      <MatchScreen
+        :view="match.view.value"
+        :thinking="
+          match.view.value.currentPlayer !== null &&
+          match.view.value.currentPlayer !== match.view.value.player
+        "
+        :opponent-connected="match.opponentConnected.value"
+        @play="match.play"
+      />
+    </div>
+    <LeaveMatch @leave="leave" />
   </template>
 </template>
 

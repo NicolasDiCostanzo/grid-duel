@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   CODE,
   SERVER,
@@ -34,7 +34,7 @@ const setup = (now?: () => number) => {
     }
     return first;
   };
-  return { match, urls, socket };
+  return { match, urls, sockets, socket };
 };
 
 const playing = (seat: 0 | 1 = 0) => {
@@ -193,22 +193,6 @@ describe('useRoomMatch', () => {
     expect(match.error.value).toEqual({ code: 'invalid-message' });
   });
 
-  it('reports a connection that closes during the match', () => {
-    const { match, socket } = playing();
-    socket().drop();
-    expect(match.phase.value).toBe('error');
-    expect(match.error.value).toEqual({ code: 'connection-lost' });
-  });
-
-  it('reports a lost connection even while the round summary is showing', () => {
-    const { match, socket } = playing();
-    socket().receive(stateMessage(0, { events: [roundEndedEvent] }));
-    expect(match.phase.value).toBe('round-end');
-    socket().drop();
-    expect(match.phase.value).toBe('error');
-    expect(match.error.value).toEqual({ code: 'connection-lost' });
-  });
-
   it.each([
     [12_000, 17_000],
     [null, null],
@@ -262,4 +246,111 @@ describe('useRoomMatch', () => {
     expect(match.phase.value).toBe('idle');
     expect(match.code.value).toBeNull();
   });
+});
+
+describe('reconnection', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const dropped = () => {
+    const context = playing();
+    context.socket().drop();
+    return context;
+  };
+
+  const withSummary = () => {
+    const context = playing();
+    context.socket().receive(stateMessage(0, { events: [roundEndedEvent] }));
+    context.socket().drop();
+    return context;
+  };
+
+  it('keeps the match on screen and asks to rejoin after the connection drops', () => {
+    const { match, sockets, urls } = dropped();
+    expect(match.phase.value).toBe('playing');
+    expect(match.reconnecting.value).toBe(true);
+    vi.advanceTimersByTime(1_000);
+    expect(urls[1]).toBe(`ws://localhost:8787/ws/${CODE}`);
+    sockets[1]?.open();
+    expect(sockets[1]?.sentMessages()).toEqual([
+      { type: 'hello', token: TOKEN },
+      { type: 'join', code: CODE },
+    ]);
+  });
+
+  it('resumes with the current view once the server answers', () => {
+    const { match, sockets } = dropped();
+    vi.advanceTimersByTime(1_000);
+    sockets[1]?.open();
+    sockets[1]?.receive(roomMessage(0, 'playing'));
+    sockets[1]?.receive(stateMessage(0, { results: [1], wins: [1, 0] }));
+    expect(match.reconnecting.value).toBe(false);
+    expect(match.view.value?.wins).toEqual([1, 0]);
+  });
+
+  it('keeps trying while the server stays down', () => {
+    const { sockets } = dropped();
+    vi.advanceTimersByTime(1_000);
+    sockets[1]?.fail();
+    vi.advanceTimersByTime(1_000);
+    expect(sockets).toHaveLength(3);
+  });
+
+  it.each([
+    ['a running match', dropped],
+    ['a round summary', withSummary],
+  ] as const)('gives up after 60 seconds, with %s', (_name, prepare) => {
+    const { match, sockets } = prepare();
+    for (let second = 0; second < 62; second++) {
+      vi.advanceTimersByTime(1_000);
+      sockets.at(-1)?.fail();
+    }
+    expect(match.phase.value).toBe('error');
+    expect(match.error.value).toEqual({ code: 'connection-lost' });
+    expect(match.reconnecting.value).toBe(false);
+  });
+
+  it('stops at once when the server refuses the seat', () => {
+    const { match, sockets } = dropped();
+    vi.advanceTimersByTime(1_000);
+    sockets[1]?.open();
+    sockets[1]?.receive({ type: 'error', code: 'unknown-room' });
+    sockets[1]?.drop();
+    vi.advanceTimersByTime(5_000);
+    expect(match.phase.value).toBe('error');
+    expect(match.error.value).toEqual({ code: 'unknown-room' });
+    expect(sockets).toHaveLength(2);
+  });
+
+  it('stops trying when the player leaves', () => {
+    const { match, sockets } = dropped();
+    match.leaveRoom();
+    vi.advanceTimersByTime(5_000);
+    expect(match.phase.value).toBe('idle');
+    expect(match.reconnecting.value).toBe(false);
+    expect(sockets).toHaveLength(1);
+  });
+});
+
+describe('the opponent connection', () => {
+  it.each([
+    ['disconnects', false, 65_000],
+    ['is back', true, null],
+  ] as const)(
+    'when the opponent %s, they return by %s',
+    (_name, connected, by) => {
+      const { match, socket } = setup(() => 5_000);
+      match.join(CODE);
+      socket().open();
+      socket().receive(roomMessage(0, 'playing'));
+      socket().receive(stateMessage(0));
+      socket().receive({ type: 'opponent', connected });
+      expect(match.opponentReturnBy.value).toBe(by);
+    },
+  );
 });

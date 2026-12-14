@@ -33,6 +33,10 @@ export type RoomMatchOptions = {
 
 type Connection = 'idle' | 'connecting' | 'waiting' | 'playing' | 'error';
 
+const RETRY_MS = 1000;
+const RECONNECT_LIMIT_MS = 60_000;
+const OPPONENT_RETURN_MS = 60_000;
+
 const TRANSIENT_ERRORS: readonly ErrorCode[] = [
   'illegal-move',
   'not-your-turn',
@@ -52,10 +56,14 @@ export function useRoomMatch(options: RoomMatchOptions) {
   const view = shallowRef<GameView | null>(null);
   const opponentConnected = shallowRef<boolean | null>(null);
   const moveEndsAt = shallowRef<number | null>(null);
+  const opponentReturnBy = shallowRef<number | null>(null);
+  const reconnecting = shallowRef(false);
   const summary = shallowRef<RoundSummary | null>(null);
   const result = shallowRef<RoomResult | null>(null);
   const error = shallowRef<RoomError | null>(null);
   let socket: RoomSocket | null = null;
+  let retryTimer: ReturnType<typeof setTimeout> | undefined;
+  let lostAt: number | null = null;
 
   const phase = computed(() => {
     if (result.value !== null && summary.value === null) return 'over';
@@ -64,7 +72,14 @@ export function useRoomMatch(options: RoomMatchOptions) {
     return connection.value;
   });
 
+  function stopRetrying(): void {
+    clearTimeout(retryTimer);
+    lostAt = null;
+    reconnecting.value = false;
+  }
+
   function fail(failure: RoomError): void {
+    stopRetrying();
     connection.value = 'error';
     error.value = failure;
     socket?.close();
@@ -99,6 +114,9 @@ export function useRoomMatch(options: RoomMatchOptions) {
       }
       case 'opponent':
         opponentConnected.value = message.connected;
+        opponentReturnBy.value = message.connected
+          ? null
+          : now() + OPPONENT_RETURN_MS;
         break;
       case 'ended':
         if (view.value === null) {
@@ -120,11 +138,23 @@ export function useRoomMatch(options: RoomMatchOptions) {
     }
   }
 
-  function connect(path: string, first: object): void {
-    reset();
+  function lose(): void {
+    lostAt ??= now();
+    reconnecting.value = true;
+    retryTimer = setTimeout(retry, RETRY_MS);
+  }
+
+  function retry(): void {
+    if (now() - (lostAt ?? 0) >= RECONNECT_LIMIT_MS) {
+      fail({ code: 'connection-lost' });
+      return;
+    }
+    open(`/ws/${code.value}`, { type: 'join', code: code.value });
+  }
+
+  function open(path: string, first: object): void {
     const mine = createSocket(webSocketUrl(serverUrl, path));
     socket = mine;
-    connection.value = 'connecting';
     let opened = false;
     const current = () => socket === mine && connection.value !== 'error';
 
@@ -139,19 +169,30 @@ export function useRoomMatch(options: RoomMatchOptions) {
         typeof event.data === 'string' ? event.data : '',
       );
       if (parsed.ok) {
+        stopRetrying();
         handle(parsed.message);
       } else {
         fail({ code: 'invalid-message' });
       }
     });
     mine.addEventListener('close', () => {
-      if (current() && result.value === null) {
+      if (!current() || result.value !== null) return;
+      if (code.value === null) {
         fail({ code: opened ? 'connection-lost' : 'unreachable' });
+      } else {
+        lose();
       }
     });
   }
 
+  function connect(path: string, first: object): void {
+    reset();
+    connection.value = 'connecting';
+    open(path, first);
+  }
+
   function reset(): void {
+    stopRetrying();
     const old = socket;
     socket = null;
     old?.close();
@@ -161,6 +202,7 @@ export function useRoomMatch(options: RoomMatchOptions) {
     view.value = null;
     opponentConnected.value = null;
     moveEndsAt.value = null;
+    opponentReturnBy.value = null;
     summary.value = null;
     result.value = null;
     error.value = null;
@@ -171,6 +213,7 @@ export function useRoomMatch(options: RoomMatchOptions) {
       socket !== null &&
       seat.value !== null &&
       result.value === null &&
+      !reconnecting.value &&
       connection.value !== 'error'
     ) {
       socket.send(JSON.stringify({ type: 'leave' }));
@@ -201,6 +244,8 @@ export function useRoomMatch(options: RoomMatchOptions) {
     view,
     opponentConnected,
     moveEndsAt,
+    opponentReturnBy,
+    reconnecting,
     summary,
     result,
     error,

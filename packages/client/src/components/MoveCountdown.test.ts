@@ -25,6 +25,15 @@ describe('MoveCountdown', () => {
     expect(wrapper.get('[role="timer"]').text()).toBe('Time left: 9 s');
   });
 
+  it('uses the message it is given', () => {
+    const wrapper = mountWithI18n(MoveCountdown, {
+      props: { endsAt: 12_000, message: 'match.opponentReturn' },
+    });
+    expect(wrapper.get('[role="timer"]').text()).toBe(
+      'Your opponent has 12 s to come back.',
+    );
+  });
+
   it('shows nothing when no clock is running', () => {
     const wrapper = mountWithI18n(MoveCountdown, { props: { endsAt: null } });
     expect(wrapper.find('[role="timer"]').exists()).toBe(false);
