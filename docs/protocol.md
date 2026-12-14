@@ -56,6 +56,7 @@ A seat is bound to the `token` of the player who took it. A connection that pres
 - A move the player makes resets their count of consecutive timeouts. The third consecutive timeout is a forfeit.
 - A seat disconnected for 60 seconds forfeits. A player who returns before then (`hello`, then `join` with the same code) receives `room`, `opponent` and the current `state`, and the clock keeps running.
 - A forfeit ends the match with `ended` and `reason: forfeit`. Timeouts and forfeits are part of the game record.
+- A client that loses its connection while seated retries every second for 60 seconds, each time with `hello` then `join` for the same code. It gives up when the server refuses the seat or after the 60 seconds.
 - The server does not wait for a player to read the round summary: the clients show it without blocking the board.
 
 ## Room code
