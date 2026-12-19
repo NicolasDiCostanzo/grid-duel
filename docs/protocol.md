@@ -48,7 +48,7 @@ Error codes: `unknown-room` (no such code, or expired), `room-full` (both seats 
 
 A closed socket is a disconnection, not a forfeit: the other player gets `opponent {connected: false}` and the seat stays bound to its token, so the player can return with `hello` and `join`. A seat that stays disconnected for 60 seconds forfeits (see Timers and forfeits). The room lifetimes below also apply: a room that expired or was deleted cannot be rejoined, so a creator who disconnects from a waiting room cannot return after 15 minutes.
 
-A seat is bound to the `token` of the player who took it. A connection that presents the same token for the same room takes over that seat (a second tab replaces the first); any other token gets `room-full`. The token is the browser's anonymous identifier, a secret known only to its browser: the server never sends it to the other player. The server keeps it only for the life of the room and deletes it with the room shortly after the match ends. It sets and reads no cookie, so a wrapped app on another origin works the same way.
+A seat is bound to the `token` of the player who took it. A connection that presents the same token for the same room takes over that seat (a second tab replaces the first, whose socket is closed with code 4001 so that its client stops instead of reconnecting); any other token gets `room-full`. The token is the browser's anonymous identifier, a secret known only to its browser: the server never sends it to the other player. The server keeps it only for the life of the room and deletes it with the room shortly after the match ends. It sets and reads no cookie, so a wrapped app on another origin works the same way.
 
 ## Timers and forfeits
 

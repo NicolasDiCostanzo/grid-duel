@@ -18,6 +18,7 @@ export type Client = {
     from?: number,
   ) => Promise<ServerMessage>;
   closed: Promise<void>;
+  closeCode: () => number | null;
   isClosed: () => boolean;
   close: () => void;
 };
@@ -88,9 +89,11 @@ export async function startServer(
       }
       const log: ServerMessage[] = [];
       let closedNow = false;
+      let code: number | null = null;
       const closed = new Promise<void>((resolve) => {
-        socket.addEventListener('close', () => {
+        socket.addEventListener('close', (event) => {
           closedNow = true;
+          code = event.code;
           resolve();
         });
       });
@@ -105,6 +108,7 @@ export async function startServer(
       return {
         log,
         closed,
+        closeCode: () => code,
         isClosed: () => closedNow,
         send: (message) =>
           socket.send(

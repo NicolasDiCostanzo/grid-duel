@@ -11,6 +11,7 @@ import {
   stateMessage,
   transientErrors,
 } from '../../test/fixtures/roomMatch';
+import { REPLACED_CLOSE_CODE } from '@game/protocol';
 import { FakeSocket } from '../../test/helpers/socket';
 import { useRoomMatch } from './useRoomMatch';
 
@@ -296,6 +297,24 @@ describe('reconnection', () => {
     sockets[1]?.receive(stateMessage(0, { results: [1], wins: [1, 0] }));
     expect(match.reconnecting.value).toBe(false);
     expect(match.view.value?.wins).toEqual([1, 0]);
+  });
+
+  it('keeps trying after a close that is not a takeover', () => {
+    const { match, sockets } = playing();
+    sockets[0]?.drop(1006);
+    vi.advanceTimersByTime(1_000);
+    expect(sockets).toHaveLength(2);
+    expect(match.reconnecting.value).toBe(true);
+  });
+
+  it('stops at once, without retrying, when another tab took the seat', () => {
+    const { match, sockets } = playing();
+    sockets[0]?.drop(REPLACED_CLOSE_CODE);
+    vi.advanceTimersByTime(5_000);
+    expect(sockets).toHaveLength(1);
+    expect(match.phase.value).toBe('error');
+    expect(match.error.value).toEqual({ code: 'replaced' });
+    expect(match.reconnecting.value).toBe(false);
   });
 
   it('keeps trying while the server stays down', () => {

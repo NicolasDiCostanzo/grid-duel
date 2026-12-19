@@ -1,4 +1,5 @@
-type Listener = (event: { data?: unknown }) => void;
+type Event = { data?: unknown; code?: number };
+type Listener = (event: Event) => void;
 
 export class FakeSocket {
   sent: string[] = [];
@@ -28,8 +29,8 @@ export class FakeSocket {
     this.emit('message', { data });
   }
 
-  drop(): void {
-    this.emit('close');
+  drop(code?: number): void {
+    this.emit('close', { code });
   }
 
   fail(): void {
@@ -41,7 +42,7 @@ export class FakeSocket {
     return this.sent.map((text) => JSON.parse(text));
   }
 
-  private emit(type: string, event: { data?: unknown } = {}): void {
+  private emit(type: string, event: Event = {}): void {
     for (const listener of this.listeners.get(type) ?? []) {
       listener(event);
     }

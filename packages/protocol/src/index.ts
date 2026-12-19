@@ -30,6 +30,8 @@ export const errorCodes = [
   'round-pending',
 ] as const;
 
+export const REPLACED_CLOSE_CODE = 4001;
+
 const clientMessage = v.variant('type', [
   v.strictObject({ type: v.literal('hello'), token }),
   v.strictObject({ type: v.literal('create'), boardSize }),

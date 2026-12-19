@@ -1,6 +1,7 @@
 import { ENGINE_VERSION } from '@game/engine';
 import {
   parseClientMessage,
+  REPLACED_CLOSE_CODE,
   type ClientMessage,
   type ErrorCode,
 } from '@game/protocol';
@@ -317,7 +318,7 @@ export class Room extends DurableObject<Env> {
   private replaceSocketsOf(token: string, keep: WebSocket): void {
     for (const socket of this.socketsOf(token, keep)) {
       this.attach(socket, { ...this.attachment(socket), replaced: true });
-      socket.close(1000, 'Replaced by a new connection');
+      socket.close(REPLACED_CLOSE_CODE, 'Replaced by a new connection');
     }
   }
 

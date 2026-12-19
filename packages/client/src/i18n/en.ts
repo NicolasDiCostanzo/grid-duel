@@ -42,6 +42,7 @@ export const en = {
       'illegal-move': 'The server refused this move.',
       'not-your-turn': 'It is not your turn.',
       'round-pending': 'Wait for your opponent to continue.',
+      replaced: 'This match is open in another tab or window.',
     },
   },
   leave: {
