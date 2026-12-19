@@ -1,12 +1,12 @@
-# Roadmap step 4: art direction and polish (7 epics)
+# Roadmap step 4: art direction and polish (5 epics)
 
-How to use: copy one epic section (from its `##` heading to the next `---`) into a new Claude session. Do the epics in order, except that 4.6 can run in parallel. Roadmap definition of done: `docs/reference/PLAN.md` section 11, step 4. Requires step 3 to be complete.
+How to use: copy one epic section (from its `##` heading to the next `---`) into a new Claude session. Do the epics in order, except that 4.5 can run in parallel. Roadmap definition of done: `docs/reference/PLAN.md` section 11, step 4. Requires step 3 to be complete.
 
 ---
 
 ## Epic 4.1: Art direction brief and decision
 
-Project: grid-duel, a free two-player web board game inspired by Flockade. Roadmap step 4 (art direction and polish), epic 4.1 of 7.
+Project: grid-duel, a free two-player web board game inspired by Flockade. Roadmap step 4 (art direction and polish), epic 4.1 of 5.
 Read first: CLAUDE.md, docs/reference/PLAN.md (sections 2, 13), RULES.md.
 Skills to use: frontend-design.
 Depends on: roadmap step 3. This epic is mostly the user's decision. Present a plan and wait for validation before producing anything.
@@ -31,7 +31,7 @@ Producing final art (4.2).
 
 ## Epic 4.2: Illustrated visuals replace the placeholders
 
-Project: grid-duel, a free two-player web board game inspired by Flockade. Roadmap step 4, epic 4.2 of 7.
+Project: grid-duel, a free two-player web board game inspired by Flockade. Roadmap step 4, epic 4.2 of 5.
 Read first: CLAUDE.md, docs/reference/PLAN.md (sections 2, 8, 9), RULES.md, the approved art brief from 4.1.
 Skills to use: frontend-design, responsive-design, accessibility, performance.
 Depends on: 4.1 and the delivered assets. Present a plan for this epic and wait for validation before coding.
@@ -56,7 +56,7 @@ Music (4.3), names (PLAN section 13, after the trademark search).
 
 ## Epic 4.3: Music layers and full SFX set
 
-Project: grid-duel, a free two-player web board game inspired by Flockade. Roadmap step 4, epic 4.3 of 7.
+Project: grid-duel, a free two-player web board game inspired by Flockade. Roadmap step 4, epic 4.3 of 5.
 Read first: CLAUDE.md, docs/reference/PLAN.md (sections 2, 6), RULES.md.
 Skills to use: accessibility, performance.
 Depends on: 4.1. Present a plan for this epic and wait for validation before coding.
@@ -81,7 +81,7 @@ Adaptive or procedural music.
 
 ## Epic 4.4: Installable PWA with offline solo
 
-Project: grid-duel, a free two-player web board game inspired by Flockade. Roadmap step 4, epic 4.4 of 7.
+Project: grid-duel, a free two-player web board game inspired by Flockade. Roadmap step 4, epic 4.4 of 5.
 Read first: CLAUDE.md, docs/reference/PLAN.md (sections 2, 4, 8, 12), RULES.md.
 Skills to use: performance, web-quality-audit.
 Depends on: 4.2. Present a plan for this epic and wait for validation before coding.
@@ -104,33 +104,9 @@ Push notifications, background sync.
 
 ---
 
-## Epic 4.5: Long-tail content pages
+## Epic 4.5: Analytics, error tracking and monitoring
 
-Project: grid-duel, a free two-player web board game inspired by Flockade. Roadmap step 4, epic 4.5 of 7.
-Read first: CLAUDE.md, docs/reference/PLAN.md (sections 2, 7, 9, 13), RULES.md, docs/reference/flockade-rules.md.
-Skills to use: seo, frontend-design.
-Depends on: 4.2 and the existing content pages. Present a plan for this epic and wait for validation before coding.
-
-### Goal
-One page per blessing and a strategy page, to catch long-tail searches.
-
-### Behaviours (target for checks)
-- One page per blessing (and per Shepherd), generated from the catalog and translation files so they never drift from the rules: effect, resolution order, interactions, a short example, and a link to play.
-- A strategy page, drafted for the user to approve, whose claims are backed by the simulation report (step 1, epic 1.9) and not by opinion. Facts that may have changed are checked against sources.
-- Per-piece pages only if the user decided on character names and lore (PLAN section 13).
-- All pages in the `en` folder with title, description, headings, structured data, internal links, sitemap entries and the non-affiliation line.
-
-### Done when
-Pages build, a test checks that each blessing in the catalog has a page and that metadata is complete, and the audit is attached. `npm test` passes.
-
-### Out of scope
-Other languages (step 6).
-
----
-
-## Epic 4.6: Analytics, error tracking and monitoring
-
-Project: grid-duel, a free two-player web board game inspired by Flockade. Roadmap step 4, epic 4.6 of 7.
+Project: grid-duel, a free two-player web board game inspired by Flockade. Roadmap step 4, epic 4.5 of 5.
 Read first: CLAUDE.md, docs/reference/PLAN.md (sections 2, 4, 8, 10, 12), RULES.md.
 Depends on: roadmap step 2 (server). Present a plan for this epic and wait for validation before coding. Choosing a tool that costs money, or changing the privacy notice, needs the user's agreement first.
 
@@ -145,29 +121,7 @@ The operator can see usage, errors and outages, with no cookies and no personal 
 - The privacy notice is updated and the user approves it (PLAN section 10).
 
 ### Done when
-Tests check that events fire with the right names and no personal data, and that errors reach the tracker in a staging check. `npm test` passes.
+Tests check that events fire with the right names and no personal data, and that errors reach the tracker in a staging check. `npm test` passes. Roadmap step 4 is then complete.
 
 ### Out of scope
 Dashboards beyond what the chosen tool offers.
-
----
-
-## Epic 4.7: Public changelog and feedback channel
-
-Project: grid-duel, a free two-player web board game inspired by Flockade. Roadmap step 4, epic 4.7 of 7.
-Read first: CLAUDE.md, docs/reference/PLAN.md (sections 7, 8, 10).
-Depends on: 4.2. Present a plan for this epic and wait for validation before coding.
-
-### Goal
-Players can see what changed and tell us what they think.
-
-### Behaviours (target for checks)
-- A public changelog page, built from a file in the repository, and a rule for adding entries (a rule or balance change is always listed).
-- A feedback channel: a one-field form or a Discord link (the user picks). A form must not collect personal data without the notice covering it.
-- Linked from the footer and the result screen.
-
-### Done when
-The pages are published and linked, and a test checks the links. `npm test` passes. Roadmap step 4 is then complete.
-
-### Out of scope
-A support desk or ticketing tool.

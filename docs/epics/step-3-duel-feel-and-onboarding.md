@@ -1,4 +1,4 @@
-# Roadmap step 3: duel-phase feel and onboarding (5 epics)
+# Roadmap step 3: duel-phase feel and onboarding (4 epics)
 
 How to use: copy one epic section (from its `##` heading to the next `---`) into a new Claude session. Do the epics in order. Roadmap definition of done: `docs/reference/PLAN.md` section 11, step 3. Requires step 2 to be complete.
 
@@ -6,7 +6,7 @@ How to use: copy one epic section (from its `##` heading to the next `---`) into
 
 ## Epic 3.1: Duel animation sequence
 
-Project: grid-duel, a free two-player web board game inspired by Flockade. Roadmap step 3 (duel-phase feel and onboarding), epic 3.1 of 5.
+Project: grid-duel, a free two-player web board game inspired by Flockade. Roadmap step 3 (duel-phase feel and onboarding), epic 3.1 of 4.
 Read first: CLAUDE.md, docs/reference/PLAN.md (sections 2, 6, 8), RULES.md.
 Skills to use: vue-best-practices, frontend-design, accessibility, performance.
 Depends on: roadmap step 2. Present a plan for this epic and wait for validation before coding.
@@ -34,7 +34,7 @@ Sounds (3.2), music (roadmap step 4).
 
 ## Epic 3.2: Blessing sounds and effect glow
 
-Project: grid-duel, a free two-player web board game inspired by Flockade. Roadmap step 3, epic 3.2 of 5.
+Project: grid-duel, a free two-player web board game inspired by Flockade. Roadmap step 3, epic 3.2 of 4.
 Read first: CLAUDE.md, docs/reference/PLAN.md (sections 2, 6), RULES.md.
 Skills to use: accessibility.
 Depends on: 3.1. Present a plan for this epic and wait for validation before coding.
@@ -59,7 +59,7 @@ Music layers and full SFX set (step 4).
 
 ## Epic 3.3: Interactive tutorial
 
-Project: grid-duel, a free two-player web board game inspired by Flockade. Roadmap step 3, epic 3.3 of 5.
+Project: grid-duel, a free two-player web board game inspired by Flockade. Roadmap step 3, epic 3.3 of 4.
 Read first: CLAUDE.md, docs/reference/PLAN.md (sections 2, 8, 9), RULES.md.
 Skills to use: vue-best-practices, frontend-design, accessibility, responsive-design.
 Depends on: 3.1, 3.2. Present a plan for this epic and wait for validation before coding.
@@ -84,7 +84,7 @@ Per-blessing teaching pages (step 4).
 
 ## Epic 3.4: Rematch button
 
-Project: grid-duel, a free two-player web board game inspired by Flockade. Roadmap step 3, epic 3.4 of 5.
+Project: grid-duel, a free two-player web board game inspired by Flockade. Roadmap step 3, epic 3.4 of 4.
 Read first: CLAUDE.md, docs/reference/PLAN.md (sections 2, 3, 8), RULES.md, the protocol document.
 Depends on: roadmap step 2 (rooms). Present a plan for this epic and wait for validation before coding.
 
@@ -101,29 +101,4 @@ Players can start another match straight from the result screen.
 Server tests cover accept, decline and timeout; a client end-to-end test covers a rematch in a room. `npm test` passes.
 
 ### Out of scope
-Matchmaking (step 5).
-
----
-
-## Epic 3.5: Shareable result card
-
-Project: grid-duel, a free two-player web board game inspired by Flockade. Roadmap step 3, epic 3.5 of 5.
-Read first: CLAUDE.md, docs/reference/PLAN.md (sections 2, 7, 9), RULES.md.
-Skills to use: frontend-design, seo.
-Depends on: 3.1. Present a plan for this epic and wait for validation before coding.
-
-### Goal
-At match end the player can save or share an image of the result.
-
-### Behaviours (target for tests and checks)
-- A card showing the result, round scores and the board, built from design tokens, translation strings and the asset manifest (so a reskin changes it without code). Layouts tolerate strings 30 to 40 percent longer.
-- Image rendering approach chosen in the plan (library choice recorded in README.md with its licence; ask if unclear). Download button and the browser's share sheet when available.
-- No personal data on the card beyond an optional nickname the player already set.
-- It doubles as the Open Graph image where that makes sense: decide in the plan whether a per-match image needs a server route, or whether the static image from step 1b stays and the card is only user-shared.
-- The card text is the product's placeholder names from the translation files, never the original's words.
-
-### Done when
-Tests check card generation for each outcome (win, loss, draw, tie) and each board size and that no text is hard-coded. `npm test` passes. Roadmap step 3 is then complete.
-
-### Out of scope
-Social network integrations beyond the share sheet.
+Matchmaking (step 5). Roadmap step 3 is then complete.

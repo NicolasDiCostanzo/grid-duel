@@ -133,10 +133,10 @@ Done when: home, rules and FAQ exist in English with schema, sitemap and OG imag
 Done when: a room can be created and joined by code; a full match plays between two browsers with the server in control of the game; a disconnected player returns to their game; timers, forfeits, rate limits, nickname filter and emotes work; finished games are stored as anonymous records; legal pages published. Soft launch to friends.
 
 **Step 3: duel-phase feel and onboarding**
-Done when: duel animations (hit-stop, shake, slow motion) and one sound per blessing family exist; interactive tutorial (90 s, covering placement, a duel and a blessing) and rematch button exist; shareable result card is generated at match end.
+Done when: duel animations (hit-stop, shake, slow motion) and one sound per blessing family exist; interactive tutorial (90 s, covering placement, a duel and a blessing) and rematch button exist. The shareable result card is optional (docs/epics/optionnal.md).
 
 **Step 4: art direction and polish**
-Done when: illustrated visuals replace the placeholders without changes to game logic (the §2 acceptance test is how this is checked); music layers and SFX set complete; PWA installable with offline solo; long-tail content pages (per blessing, strategy) published; analytics and error tracking live.
+Done when: illustrated visuals replace the placeholders without changes to game logic (the §2 acceptance test is how this is checked); music layers and SFX set complete; PWA installable with offline solo; analytics and error tracking live.
 
 **Step 5: public lobby or quick match**
 Done when: strangers can be matched without sharing a code; abandons and idle rooms are handled; moderation (report, block) exists for whatever social features are present. Public launch posts.
