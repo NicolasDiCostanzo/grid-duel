@@ -167,13 +167,15 @@ describe('App with a server', () => {
     expect(mounted.wrapper.find('[inert]').exists()).toBe(false);
   });
 
-  it('warns a player who leaves while offline that the forfeit will reach the opponent late', async () => {
+  it('warns a player who leaves while offline that the outcome is conditional', async () => {
     const mounted = mountRoomApp();
     const socket = await startPlaying(mounted);
     socket.drop();
     await flushPromises();
     await clickButton(mounted.wrapper, 'Leave match');
-    expect(mounted.wrapper.text()).toContain('You are offline.');
+    expect(mounted.wrapper.text()).toContain(
+      'You are offline, so the server cannot record that you left.',
+    );
   });
 
   it.each([

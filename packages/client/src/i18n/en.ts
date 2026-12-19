@@ -49,8 +49,9 @@ export const en = {
     start: 'Leave match',
     ask: 'Leave the match? You forfeit and your opponent wins.',
     askOffline:
-      'You are offline. Leaving forfeits the match, but your opponent will only see it once the disconnection delay has passed.',
+      'You are offline, so the server cannot record that you left. Your opponent only wins if you stay disconnected until the disconnection limit passes. Coming back before then cancels it.',
     confirm: 'Forfeit the match',
+    confirmOffline: 'Leave anyway',
     stay: 'Keep playing',
   },
   match: {

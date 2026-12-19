@@ -28,12 +28,20 @@ describe('LeaveMatch', () => {
     expect(wrapper.emitted('leave')).toBeUndefined();
   });
 
-  it('warns that the forfeit reaches the opponent late when the player is offline', async () => {
+  it('says the outcome is conditional when the player is offline, without promising a forfeit', async () => {
     const wrapper = mountWithI18n(LeaveMatch, { props: { offline: true } });
     await click(wrapper, 'Leave match');
     expect(wrapper.get('[role="alert"]').text()).toBe(
-      'You are offline. Leaving forfeits the match, but your opponent will only see it once the disconnection delay has passed.',
+      'You are offline, so the server cannot record that you left. Your opponent only wins if you stay disconnected until the disconnection limit passes. Coming back before then cancels it.',
     );
+    expect(labels(wrapper)).toEqual(['Leave anyway', 'Keep playing']);
+  });
+
+  it('still leaves when an offline player confirms', async () => {
+    const wrapper = mountWithI18n(LeaveMatch, { props: { offline: true } });
+    await click(wrapper, 'Leave match');
+    await click(wrapper, 'Leave anyway');
+    expect(wrapper.emitted('leave')).toHaveLength(1);
   });
 
   it('goes back to the leave button when the player keeps playing', async () => {
