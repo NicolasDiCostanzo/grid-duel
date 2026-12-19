@@ -191,7 +191,9 @@ export class Room extends DurableObject<Env> {
     if (room === null) {
       return this.refuse(socket, attachment, 'unknown-room');
     }
-    const result = step(room, token, message, this.clock());
+    const clock = this.clock();
+    const settled = expire(room, clock);
+    const result = step(settled.room, token, message, clock);
     const refusal = result.outputs.find((output) => output.to === 'sender');
     if (refusal?.message.type === 'error') {
       return this.refuse(socket, attachment, refusal.message.code);
@@ -199,7 +201,7 @@ export class Room extends DurableObject<Env> {
     this.replaceSocketsOf(token, socket);
     this.attach(socket, { ...attachment, seated: true });
     await this.commit(result.room, room.status);
-    this.dispatch(result.room, result.outputs, socket);
+    this.dispatch(result.room, [...settled.outputs, ...result.outputs], socket);
   }
 
   private async apply(

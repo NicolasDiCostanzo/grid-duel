@@ -42,8 +42,12 @@ async function playOnce(page: Page): Promise<void> {
 async function act(page: Page): Promise<void> {
   const next = page.getByRole('button', { name: 'Next round' });
   if (await next.isVisible()) {
-    if (await next.isEnabled()) {
-      await next.click({ timeout: 1000 }).catch(() => undefined);
+    const enabled = page.getByRole('button', {
+      name: 'Next round',
+      disabled: false,
+    });
+    if (await enabled.isVisible()) {
+      await enabled.click({ timeout: 1000 }).catch(() => undefined);
     }
     return;
   }

@@ -32,7 +32,7 @@ describe('LeaveMatch', () => {
     const wrapper = mountWithI18n(LeaveMatch, { props: { offline: true } });
     await click(wrapper, 'Leave match');
     expect(wrapper.get('[role="alert"]').text()).toBe(
-      'You are offline. Leaving forfeits the match, but your opponent will only see it within a minute.',
+      'You are offline. Leaving forfeits the match, but your opponent will only see it once the disconnection delay has passed.',
     );
   });
 
