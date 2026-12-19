@@ -17,7 +17,6 @@ export const rejectedMoveMsLeft = [
   ['a negative number', -1],
   ['a fraction', 1.5],
   ['a string', '30000'],
-  ['a missing value', undefined],
 ] as const;
 
 export const acceptedGates = [
@@ -27,7 +26,6 @@ export const acceptedGates = [
 ] as const;
 
 export const rejectedGates = [
-  ['a missing value', undefined],
   [
     'a ready flag that is not a boolean',
     { ready: 'yes', opponentReady: false, msLeft: 1 },
@@ -117,7 +115,6 @@ export const invalidServerMessages = [
   ['seat 2', { type: 'room', code: CODE, seat: 2, status: 'waiting' }],
   ['unknown status', { type: 'room', code: CODE, seat: 0, status: 'idle' }],
   ['unknown error code', { type: 'error', code: 'oops' }],
-  ['opponent without the return time', { type: 'opponent', connected: false }],
   [
     'opponent with a negative return time',
     { type: 'opponent', connected: false, returnMsLeft: -1 },
@@ -125,6 +122,14 @@ export const invalidServerMessages = [
   ['ended without winner', { type: 'ended', reason: 'result' }],
   ['ended with unknown reason', { type: 'ended', winner: 0, reason: 'x' }],
 ] as const;
+
+export const withoutTimerKeys = {
+  opponent: {
+    sent: { type: 'opponent', connected: false },
+    parsed: { type: 'opponent', connected: false, returnMsLeft: null },
+  },
+  state: { moveMsLeft: null, gate: null },
+} as const;
 
 export const hiddenFields = [
   ['opponent deck', { decks: [[], []] }],

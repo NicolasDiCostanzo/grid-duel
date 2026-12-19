@@ -23,7 +23,7 @@ const asking = shallowRef(false);
           class="leave__button leave__button--confirm"
           @click="emit('leave')"
         >
-          {{ t('leave.confirm') }}
+          {{ t(offline ? 'leave.confirmOffline' : 'leave.confirm') }}
         </button>
         <button type="button" class="leave__button" @click="asking = false">
           {{ t('leave.stay') }}

@@ -1,6 +1,7 @@
 import type { BoardSize, GameView, Move } from '@game/engine';
 import {
   parseServerMessage,
+  REPLACED_CLOSE_CODE,
   type ErrorCode,
   type ServerMessage,
 } from '@game/protocol';
@@ -14,12 +15,17 @@ export type RoomSocket = {
   close(): void;
   addEventListener(
     type: 'open' | 'message' | 'close' | 'error',
-    listener: (event: { data?: unknown }) => void,
+    listener: (event: { data?: unknown; code?: number }) => void,
   ): void;
 };
 
 export type RoomError = {
-  code: ErrorCode | 'invalid-message' | 'connection-lost' | 'unreachable';
+  code:
+    | ErrorCode
+    | 'invalid-message'
+    | 'connection-lost'
+    | 'unreachable'
+    | 'replaced';
 };
 
 export type RoomResult = MatchResult & { reason: 'result' | 'forfeit' };
@@ -182,9 +188,11 @@ export function useRoomMatch(options: RoomMatchOptions) {
         fail({ code: 'invalid-message' });
       }
     });
-    mine.addEventListener('close', () => {
+    mine.addEventListener('close', (event) => {
       if (!current() || result.value !== null) return;
-      if (code.value === null) {
+      if (event.code === REPLACED_CLOSE_CODE) {
+        fail({ code: 'replaced' });
+      } else if (code.value === null) {
         fail({ code: opened ? 'connection-lost' : 'unreachable' });
       } else {
         lose();

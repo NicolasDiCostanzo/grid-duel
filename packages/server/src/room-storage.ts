@@ -3,12 +3,14 @@ import type { Room } from './room-logic';
 
 export type StoredRoom = Omit<Room, 'game' | 'connected'> & {
   moves: readonly RecordedMove[];
+  clockMoves: number;
 };
 
 export const snapshot = (room: Room): StoredRoom => {
   const { game, connected, ...rest } = room;
   void connected;
-  return { ...rest, moves: game?.moves ?? [] };
+  const moves = game?.moves ?? [];
+  return { ...rest, moves, clockMoves: moves.length };
 };
 
 const CLOCK_DEFAULTS = {
@@ -20,10 +22,12 @@ const CLOCK_DEFAULTS = {
 } as const;
 
 export function restoreRoom(stored: StoredRoom, runningVersion: string): Room {
-  const { moves, ...rest } = stored;
+  const { moves, clockMoves, ...rest } = stored;
+  const stale = clockMoves !== moves.length;
   const base = {
     ...CLOCK_DEFAULTS,
     ...rest,
+    ...(stale && { moveDeadline: null, gate: null, timeouts: [0, 0] as const }),
     connected: [false, false] as const,
   };
   if (stored.engineVersion !== runningVersion) {

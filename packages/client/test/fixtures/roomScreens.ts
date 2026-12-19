@@ -7,6 +7,7 @@ export const roomErrorTexts = [
   ['unreachable', 'The server could not be reached.'],
   ['invalid-message', 'The server sent something unexpected.'],
   ['bad-message', 'The game sent something the server did not understand.'],
+  ['replaced', 'This match is open in another tab or window.'],
 ] as const;
 
 export const transientErrorTexts = [

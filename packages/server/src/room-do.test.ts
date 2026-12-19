@@ -1,4 +1,4 @@
-import type { ServerMessage } from '@game/protocol';
+import { REPLACED_CLOSE_CODE, type ServerMessage } from '@game/protocol';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   CODE_PATTERN,
@@ -251,6 +251,26 @@ describe('room server', () => {
     expect(
       first.log.slice(mark).some((m) => m.type === 'opponent' && !m.connected),
     ).toBe(false);
+  });
+});
+
+describe('a takeover', () => {
+  let server: Server;
+
+  beforeAll(async () => {
+    server = await startServer();
+  }, 30_000);
+
+  afterAll(async () => {
+    await server.close();
+  });
+
+  it('closes the replaced socket with the takeover code', async () => {
+    const { guest: second, code } = await startMatch(server);
+    const replacement = await guest(server, code, TOKENS[1]);
+    await replacement.waitFor(isType('state'));
+    await second.closed;
+    expect(second.closeCode()).toBe(REPLACED_CLOSE_CODE);
   });
 });
 

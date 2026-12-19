@@ -42,6 +42,26 @@ const rooms = [
   ['a finished match', () => playToEnd(started()).room],
 ] as const;
 
+const withClocks = (): Room => {
+  const room = step(
+    afterTimeout(),
+    TOKENS[1],
+    { type: 'disconnect' },
+    CLOCK,
+  ).room;
+  if (room.moveDeadline === null || room.disconnectDeadlines[1] === null) {
+    throw new Error('The fixture needs both clocks');
+  }
+  return room;
+};
+
+const storedByOlderWriter = (room: Room) => {
+  const stored = JSON.parse(JSON.stringify(snapshot(room)));
+  const advanced = step(room, TOKENS[turnOf(room)], move(nextMove(room))).room;
+  stored.moves = JSON.parse(JSON.stringify(snapshot(advanced).moves));
+  return stored;
+};
+
 describe('snapshot and restoreRoom', () => {
   it.each(rooms)('rebuilds %s from its stored form', (_name, build) => {
     const room = build();
@@ -81,6 +101,49 @@ describe('snapshot and restoreRoom', () => {
       engineVersion: ENGINE_VERSION,
       moves: gameOf(room).moves,
     });
+  });
+
+  it('records how many moves the clocks belong to', () => {
+    const room = withClocks();
+    expect(snapshot(room).clockMoves).toBe(gameOf(room).moves.length);
+  });
+
+  it.each([
+    ['a move the clocks do not know about', storedByOlderWriter],
+    [
+      'no record of the moves the clocks belong to',
+      (room: Room) => {
+        const stored = JSON.parse(JSON.stringify(snapshot(room)));
+        delete stored.clockMoves;
+        return stored;
+      },
+    ],
+  ])('drops the turn clocks of a room stored with %s', (_name, store) => {
+    const room = withClocks();
+    expect(restoreRoom(store(room), ENGINE_VERSION)).toMatchObject({
+      moveDeadline: null,
+      gate: null,
+      timeouts: [0, 0],
+      disconnectDeadlines: room.disconnectDeadlines,
+    });
+  });
+
+  it('drops the round gate of a room advanced by an older writer', () => {
+    const room = betweenRounds();
+    const stored = JSON.parse(JSON.stringify(snapshot(room)));
+    stored.clockMoves -= 1;
+    expect(restoreRoom(stored, ENGINE_VERSION).gate).toBeNull();
+  });
+
+  it('does not play for the new player to move after an older writer advanced the room', () => {
+    const room = withClocks();
+    const restored = restoreRoom(storedByOlderWriter(room), ENGINE_VERSION);
+    const late = { ...CLOCK, now: CLOCK.now + CLOCK.moveMs + 1 };
+    const result = expire(restored, late);
+    expect(result.outputs).toEqual([]);
+    expect(result.room.status).toBe('playing');
+    expect(gameOf(result.room).moves).toEqual(gameOf(restored).moves);
+    expect(result.room.moveDeadline).toBe(late.now + CLOCK.moveMs);
   });
 
   it('closes a room that was started under another engine version', () => {
