@@ -37,6 +37,14 @@ describe('the move clock', () => {
     expect(timeLeft(outputs, 1)).toEqual([MOVE_MS]);
   });
 
+  it('starts a fresh clock for a room in play that has none, without playing a move', () => {
+    const room = { ...startedWithClock(), moveDeadline: null };
+    const result = expire(room, CLOCK);
+    expect(result.room.moveDeadline).toBe(CLOCK.now + MOVE_MS);
+    expect(gameOf(result.room).moves).toEqual(gameOf(room).moves);
+    expect(result.outputs).toEqual([]);
+  });
+
   it('restarts after an accepted move', () => {
     const room = startedWithClock();
     const later = { ...CLOCK, now: CLOCK.now + 10_000 };

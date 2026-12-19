@@ -447,11 +447,16 @@ export function expire(room: Room, clock: Clock): Result {
       : { room, outputs: [] };
   }
   const seat = room.game.round.currentPlayer;
-  if (
-    seat === null ||
-    room.moveDeadline === null ||
-    clock.now < room.moveDeadline
-  ) {
+  if (seat === null) {
+    return { room, outputs: [] };
+  }
+  if (room.moveDeadline === null) {
+    return {
+      room: { ...room, moveDeadline: deadlineFrom(clock) },
+      outputs: [],
+    };
+  }
+  if (clock.now < room.moveDeadline) {
     return { room, outputs: [] };
   }
   const timeouts = withTimeouts(room, seat, room.timeouts[seat] + 1);
