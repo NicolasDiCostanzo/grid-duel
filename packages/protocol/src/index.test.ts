@@ -15,6 +15,7 @@ import {
   roomCodes,
   validClientMessages,
   validServerMessages,
+  withoutTimerKeys,
 } from '../test/fixtures/messages';
 import {
   normalizeRoomCode,
@@ -92,7 +93,26 @@ describe('parseServerMessage', () => {
     expect(parseServerMessage('{"type":')).toEqual(BAD_MESSAGE);
   });
 
+  it('reads an opponent message without the return time as null', () => {
+    expect(
+      parseServerMessage(JSON.stringify(withoutTimerKeys.opponent.sent)),
+    ).toEqual({ ok: true, message: withoutTimerKeys.opponent.parsed });
+  });
+
   describe('state', () => {
+    it('reads a state without the timer keys as null', () => {
+      const { state } = playRound();
+      const message = {
+        type: 'state',
+        view: JSON.parse(JSON.stringify(view(state, 0))),
+        events: [],
+      };
+      expect(parseServerMessage(JSON.stringify(message))).toEqual({
+        ok: true,
+        message: { ...message, ...withoutTimerKeys.state },
+      });
+    });
+
     it('accepts the real view of a player and the events of a round', () => {
       const { state, events } = playRound();
       const message = {

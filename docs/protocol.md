@@ -60,6 +60,10 @@ A seat is bound to the `token` of the player who took it. A connection that pres
 - A client that loses its connection while seated retries every second for 60 seconds, each time with `hello` then `join` for the same code. It gives up when the server refuses the seat or after the 60 seconds.
 - When a round ends and the match goes on, the next round waits for both players. The server opens a gate of 30 seconds, during which no move clock runs and a `move` is refused with `round-pending`. Each player sends `ready` when they have read the summary. Every change of the gate (opening, a `ready`, closing) sends a `state` with no events to both players, whose `gate` says whether they and their opponent are ready and the time left. When both are ready, or the 30 seconds end, the next round starts without penalty for a player who did not click, the gate becomes `null` and the move clock starts. The 60 second disconnection limit keeps running during the gate. A player who returns gets the current gate, and the `round-ended` event of the round just played, so the client can show its summary. There is no gate after the last round: the match ends.
 
+## Deploying
+
+Readers are strict: a message with an unknown key is refused. A browser accepts a server that predates the timers (`moveMsLeft`, `gate` and `returnMsLeft` absent are read as `null`), so a server rollback is safe for up-to-date browsers. An older browser refuses the new keys and closes the connection (`invalid-message`) while the new server keeps the match running. Ship the browser before the server, and reload any tab opened before a server deploy.
+
 ## Room code
 
 6 characters from `ABCDEFGHJKMNPQRSTUVWXYZ23456789` (no `0 O 1 I L`), case-insensitive, about 887 million combinations. The server picks another code on a collision.

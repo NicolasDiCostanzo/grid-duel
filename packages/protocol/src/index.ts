@@ -105,13 +105,13 @@ const serverMessage = v.variant('type', [
     type: v.literal('state'),
     view: gameView,
     events: v.array(gameEvent),
-    moveMsLeft: v.nullable(milliseconds),
-    gate: v.nullable(roundGate),
+    moveMsLeft: v.optional(v.nullable(milliseconds), null),
+    gate: v.optional(v.nullable(roundGate), null),
   }),
   v.strictObject({
     type: v.literal('opponent'),
     connected: v.boolean(),
-    returnMsLeft: v.nullable(v.pipe(v.number(), v.integer(), v.minValue(0))),
+    returnMsLeft: v.optional(v.nullable(milliseconds), null),
   }),
   v.strictObject({
     type: v.literal('ended'),
