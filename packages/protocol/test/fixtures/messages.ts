@@ -8,6 +8,36 @@ export const validClientMessages = [
   ['join', { type: 'join', code: CODE }],
   ['move', { type: 'move', pieceId: 'sword', cell: { column: 1, row: 2 } }],
   ['leave', { type: 'leave' }],
+  ['ready', { type: 'ready' }],
+] as const;
+
+export const acceptedMoveMsLeft = [null, 0, 30_000] as const;
+
+export const rejectedMoveMsLeft = [
+  ['a negative number', -1],
+  ['a fraction', 1.5],
+  ['a string', '30000'],
+  ['a missing value', undefined],
+] as const;
+
+export const acceptedGates = [
+  null,
+  { ready: false, opponentReady: true, msLeft: 30_000 },
+  { ready: true, opponentReady: true, msLeft: 0 },
+] as const;
+
+export const rejectedGates = [
+  ['a missing value', undefined],
+  [
+    'a ready flag that is not a boolean',
+    { ready: 'yes', opponentReady: false, msLeft: 1 },
+  ],
+  ['a negative time', { ready: false, opponentReady: false, msLeft: -1 }],
+  ['a missing opponent flag', { ready: false, msLeft: 1 }],
+  [
+    'an unknown field',
+    { ready: false, opponentReady: false, msLeft: 1, extra: 1 },
+  ],
 ] as const;
 
 export const lowercaseJoin = { type: 'join', code: 'abc234' };
@@ -19,6 +49,7 @@ export const invalidClientMessages = [
   ['missing type', '{}'],
   ['unknown type', '{"type":"cheat"}'],
   ['server type sent by a client', '{"type":"state"}'],
+  ['ready with a field', '{"type":"ready","now":true}'],
   ['hello without token', '{"type":"hello"}'],
   ['hello with a short token', '{"type":"hello","token":"abc"}'],
   [
@@ -58,8 +89,14 @@ export const invalidClientMessages = [
 export const validServerMessages = [
   ['room waiting', { type: 'room', code: CODE, seat: 0, status: 'waiting' }],
   ['room playing', { type: 'room', code: CODE, seat: 1, status: 'playing' }],
-  ['opponent connected', { type: 'opponent', connected: true }],
-  ['opponent gone', { type: 'opponent', connected: false }],
+  [
+    'opponent connected',
+    { type: 'opponent', connected: true, returnMsLeft: null },
+  ],
+  [
+    'opponent gone',
+    { type: 'opponent', connected: false, returnMsLeft: 60_000 },
+  ],
   ['ended by result', { type: 'ended', winner: 0, reason: 'result' }],
   ['ended by forfeit', { type: 'ended', winner: 1, reason: 'forfeit' }],
   ['error illegal move', { type: 'error', code: 'illegal-move' }],
@@ -71,6 +108,7 @@ export const errorCodes = [
   'not-your-turn',
   'illegal-move',
   'bad-message',
+  'round-pending',
 ] as const;
 
 export const invalidServerMessages = [
@@ -79,6 +117,11 @@ export const invalidServerMessages = [
   ['seat 2', { type: 'room', code: CODE, seat: 2, status: 'waiting' }],
   ['unknown status', { type: 'room', code: CODE, seat: 0, status: 'idle' }],
   ['unknown error code', { type: 'error', code: 'oops' }],
+  ['opponent without the return time', { type: 'opponent', connected: false }],
+  [
+    'opponent with a negative return time',
+    { type: 'opponent', connected: false, returnMsLeft: -1 },
+  ],
   ['ended without winner', { type: 'ended', reason: 'result' }],
   ['ended with unknown reason', { type: 'ended', winner: 0, reason: 'x' }],
 ] as const;

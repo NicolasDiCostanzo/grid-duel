@@ -12,6 +12,7 @@ export const roomErrorTexts = [
 export const transientErrorTexts = [
   ['illegal-move', 'The server refused this move.'],
   ['not-your-turn', 'It is not your turn.'],
+  ['round-pending', 'Wait for your opponent to continue.'],
 ] as const;
 
 export const friendBoardSizes = ['2x2', '2x3'] as const;

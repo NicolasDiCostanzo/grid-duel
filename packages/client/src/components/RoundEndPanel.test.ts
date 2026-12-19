@@ -16,6 +16,28 @@ describe('RoundEndPanel', () => {
     expect(wrapper.text()).toContain('Points: you 3, opponent 1');
   });
 
+  it.each([
+    [
+      { ready: false, opponentReady: false },
+      'Your opponent has not clicked yet.',
+      false,
+    ],
+    [{ ready: false, opponentReady: true }, 'Your opponent is ready.', false],
+    [{ ready: true, opponentReady: false }, 'You are ready.', true],
+  ] as const)(
+    'with the gate %j, says "%s" and disables the button: %s',
+    (gate, text, disabled) => {
+      const wrapper = mountWithI18n(RoundEndPanel, {
+        props: {
+          summary: { round: 1, outcome: 'won', points: [2, 0] },
+          gate,
+        },
+      });
+      expect(wrapper.text()).toContain(text);
+      expect(wrapper.get('button').element.disabled).toBe(disabled);
+    },
+  );
+
   it('goes to the next round on request', async () => {
     const wrapper = mountWithI18n(RoundEndPanel, {
       props: { summary: { round: 1, outcome: 'won', points: [2, 0] } },

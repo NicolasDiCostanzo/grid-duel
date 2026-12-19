@@ -3,11 +3,15 @@ import type { GameEvent, GameState } from '@game/engine';
 import { describe, expect, it } from 'vitest';
 import {
   CODE,
+  acceptedGates,
+  acceptedMoveMsLeft,
   errorCodes,
   hiddenFields,
   invalidClientMessages,
   invalidServerMessages,
   lowercaseJoin,
+  rejectedGates,
+  rejectedMoveMsLeft,
   roomCodes,
   validClientMessages,
   validServerMessages,
@@ -95,11 +99,72 @@ describe('parseServerMessage', () => {
         type: 'state',
         view: JSON.parse(JSON.stringify(view(state, 0))),
         events: JSON.parse(JSON.stringify(events)),
+        moveMsLeft: null,
+        gate: null,
       };
       expect(parseServerMessage(JSON.stringify(message))).toEqual({
         ok: true,
         message,
       });
+    });
+
+    it.each(acceptedMoveMsLeft)('accepts %s as the time left', (moveMsLeft) => {
+      const { state } = playRound();
+      const message = {
+        type: 'state',
+        view: JSON.parse(JSON.stringify(view(state, 0))),
+        events: [],
+        moveMsLeft,
+        gate: null,
+      };
+      expect(parseServerMessage(JSON.stringify(message))).toEqual({
+        ok: true,
+        message,
+      });
+    });
+
+    it.each(rejectedMoveMsLeft)(
+      'rejects %s as the time left',
+      (_name, value) => {
+        const { state } = playRound();
+        const message = {
+          type: 'state',
+          view: JSON.parse(JSON.stringify(view(state, 0))),
+          events: [],
+          moveMsLeft: value,
+          gate: null,
+        };
+        expect(parseServerMessage(JSON.stringify(message))).toEqual(
+          BAD_MESSAGE,
+        );
+      },
+    );
+
+    it.each(acceptedGates)('accepts %j as the round gate', (gate) => {
+      const { state } = playRound();
+      const message = {
+        type: 'state',
+        view: JSON.parse(JSON.stringify(view(state, 0))),
+        events: [],
+        moveMsLeft: null,
+        gate,
+      };
+      expect(parseServerMessage(JSON.stringify(message))).toEqual({
+        ok: true,
+        message,
+      });
+    });
+
+    it.each(rejectedGates)('rejects %s as the round gate', (_name, gate) => {
+      const { state } = playRound();
+      const message = {
+        type: 'state',
+        view: JSON.parse(JSON.stringify(view(state, 0))),
+        events: [],
+        moveMsLeft: null,
+        gate,
+      };
+      expect(parseServerMessage(JSON.stringify(message))).toEqual(BAD_MESSAGE);
     });
 
     it.each(hiddenFields)('rejects a view carrying the %s', (_name, extra) => {
@@ -108,6 +173,8 @@ describe('parseServerMessage', () => {
         type: 'state',
         view: { ...view(state, 0), ...extra },
         events: [],
+        moveMsLeft: null,
+        gate: null,
       };
       expect(parseServerMessage(JSON.stringify(message))).toEqual(BAD_MESSAGE);
     });

@@ -4,7 +4,9 @@ import { joinLink } from '../room/links';
 import type { RoomConfig } from '../room/config';
 import { useRoomMatch } from '../room/useRoomMatch';
 import FriendRoomScreen from './FriendRoomScreen.vue';
+import LeaveMatch from './LeaveMatch.vue';
 import MatchScreen from './MatchScreen.vue';
+import MoveCountdown from './MoveCountdown.vue';
 import ResultScreen from './ResultScreen.vue';
 import RoomErrorPanel from './RoomErrorPanel.vue';
 import RoundEndPanel from './RoundEndPanel.vue';
@@ -32,6 +34,9 @@ function leave(): void {
   <h1 v-if="match.phase.value !== 'over'" class="flow__title">
     {{ t('product.name') }}
   </h1>
+  <p v-if="match.reconnecting.value" class="flow__notice" role="status">
+    {{ t('room.reconnecting') }}
+  </p>
   <FriendRoomScreen
     v-if="match.phase.value === 'idle'"
     :initial-code="room.joinCode ?? ''"
@@ -67,24 +72,44 @@ function leave(): void {
     :rematch="false"
     @menu="leave"
   />
-  <RoundEndPanel
-    v-else-if="match.phase.value === 'round-end' && match.summary.value"
-    :summary="match.summary.value"
-    @next="match.nextRound"
-  />
   <template v-else-if="match.view.value">
+    <RoundEndPanel
+      v-if="match.summary.value"
+      :summary="match.summary.value"
+      :gate="match.gate.value"
+      @next="match.nextRound"
+    />
     <p v-if="match.error.value" class="flow__notice" role="alert">
       {{ t(`room.errors['${match.error.value.code}']`) }}
     </p>
-    <MatchScreen
-      :view="match.view.value"
-      :thinking="
-        match.view.value.currentPlayer !== null &&
-        match.view.value.currentPlayer !== match.view.value.player
-      "
-      :opponent-connected="match.opponentConnected.value"
-      @play="match.play"
+    <MoveCountdown
+      v-if="!match.reconnecting.value"
+      :ends-at="match.moveEndsAt.value"
     />
+    <MoveCountdown
+      v-if="!match.reconnecting.value && match.gate.value"
+      :ends-at="match.gateEndsAt.value"
+      message="roundEnd.countdown"
+    />
+    <MoveCountdown
+      v-if="
+        !match.reconnecting.value && match.opponentConnected.value === false
+      "
+      :ends-at="match.opponentReturnBy.value"
+      message="match.opponentReturn"
+    />
+    <div :inert="match.reconnecting.value || match.gate.value !== null">
+      <MatchScreen
+        :view="match.view.value"
+        :thinking="
+          match.view.value.currentPlayer !== null &&
+          match.view.value.currentPlayer !== match.view.value.player
+        "
+        :opponent-connected="match.opponentConnected.value"
+        @play="match.play"
+      />
+    </div>
+    <LeaveMatch :offline="match.reconnecting.value" @leave="leave" />
   </template>
 </template>
 

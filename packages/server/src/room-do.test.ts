@@ -2,6 +2,9 @@ import type { ServerMessage } from '@game/protocol';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   CODE_PATTERN,
+  SHORT_DISCONNECT,
+  SHORT_GATE,
+  SHORT_MOVE_CLOCK,
   SHORT_TTL,
   STRANGER,
   TOKENS,
@@ -10,6 +13,7 @@ import {
   wrongModeMessages,
 } from '../test/fixtures/room';
 import {
+  pause,
   quiet,
   startServer,
   until,
@@ -52,19 +56,20 @@ async function startMatch(server: Server) {
   return { host: first.client, guest: second, code: first.code };
 }
 
-async function playToEnd(players: Client[]) {
+async function playToEnd(players: Client[], stopAt: 'end' | 'gate' = 'end') {
   const answered = new Map<Client, number>();
   const ready = (client: Client) => {
     const all = states(client);
     const last = all.at(-1);
-    return last !== undefined &&
-      last.view.moves.length > 0 &&
-      answered.get(client) !== all.length
+    const waiting = last?.gate ? !last.gate.ready : last?.view.moves.length;
+    return last !== undefined && waiting && answered.get(client) !== all.length
       ? last
       : undefined;
   };
   const over = () =>
-    players.every((client) => client.log.some(isType('ended')));
+    stopAt === 'gate'
+      ? players.some((client) => states(client).at(-1)?.gate != null)
+      : players.every((client) => client.log.some(isType('ended')));
   for (;;) {
     const mover = await until(
       () =>
@@ -75,11 +80,15 @@ async function playToEnd(players: Client[]) {
       return;
     }
     const last = ready(mover);
+    answered.set(mover, states(mover).length);
+    if (last?.gate) {
+      mover.send({ type: 'ready' });
+      continue;
+    }
     const first = last?.view.moves[0];
     if (first === undefined) {
       throw new Error('A player to move has no legal move');
     }
-    answered.set(mover, states(mover).length);
     mover.send({ type: 'move', pieceId: first.pieceId, cell: first.cell });
   }
 }
@@ -288,5 +297,101 @@ describe('room lifetime', () => {
     expect(await back.waitFor(isType('room'))).toMatchObject({
       status: 'playing',
     });
+  });
+});
+
+describe('move timer', () => {
+  let server: Server;
+
+  beforeAll(async () => {
+    server = await startServer(SHORT_MOVE_CLOCK);
+  }, 30_000);
+
+  afterAll(async () => {
+    await server.close();
+  });
+
+  it('plays for a player who runs out of time and tells both players', async () => {
+    const { host: first, guest: second } = await startMatch(server);
+    expect(states(first)[0]?.moveMsLeft).toBeGreaterThan(0);
+    const automatic = (client: Client) =>
+      until(() => states(client).length >= 2);
+    await Promise.all([automatic(first), automatic(second)]);
+  });
+
+  it('ends the match by forfeit after three consecutive timeouts', async () => {
+    const { host: first, guest: second } = await startMatch(server);
+    const ended = (await Promise.all(
+      [first, second].map((client) => client.waitFor(isType('ended'))),
+    )) as Named<'ended'>[];
+    expect(ended.map((message) => message.reason)).toEqual([
+      'forfeit',
+      'forfeit',
+    ]);
+  });
+});
+
+describe('disconnection', () => {
+  let server: Server;
+
+  beforeAll(async () => {
+    server = await startServer(SHORT_DISCONNECT);
+  }, 30_000);
+
+  afterAll(async () => {
+    await server.close();
+  });
+
+  const opponentAway = (client: Client) =>
+    client.waitFor(
+      (message) => message.type === 'opponent' && !message.connected,
+    );
+
+  it('forfeits a player who stays away past the limit', async () => {
+    const { host: first, guest: second } = await startMatch(server);
+    second.close();
+    await opponentAway(first);
+    expect(await first.waitFor(isType('ended'))).toMatchObject({
+      winner: 0,
+      reason: 'forfeit',
+    });
+  });
+
+  it('lets a player come back before the limit and keeps the match going', async () => {
+    const { host: first, code } = await startMatch(server);
+    const second = await guest(server, code);
+    await second.waitFor(isType('room'));
+    second.close();
+    await opponentAway(first);
+    const back = await guest(server, code);
+    expect(await back.waitFor(isType('room'))).toMatchObject({
+      status: 'playing',
+    });
+    await pause(500);
+    expect(first.log.some((message) => message.type === 'ended')).toBe(false);
+  });
+});
+
+describe('round gate', () => {
+  let server: Server;
+
+  beforeAll(async () => {
+    server = await startServer(SHORT_GATE);
+  }, 30_000);
+
+  afterAll(async () => {
+    await server.close();
+  });
+
+  it('starts the next round by itself when nobody clicks ready in time', async () => {
+    const { host: first, guest: second } = await startMatch(server);
+    await playToEnd([first, second], 'gate');
+    const opened = (client: Client) =>
+      until(() => states(client).find((state) => state.gate !== null));
+    await Promise.all([opened(first), opened(second)]);
+    const closed = (client: Client) =>
+      until(() => states(client).at(-1)?.gate === null);
+    await Promise.all([closed(first), closed(second)]);
+    expect(states(first).at(-1)?.moveMsLeft).toBeGreaterThan(0);
   });
 });
