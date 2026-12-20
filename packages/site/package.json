@@ -20,7 +20,7 @@
     "typescript": "^6.0.3"
   },
   "dependencies": {
-    "@astrojs/vue": "^7.1.6",
+    "@astrojs/vue": "^7.1.7",
     "@game/client": "*",
     "@game/engine": "*",
     "astro": "^7.4.14",
