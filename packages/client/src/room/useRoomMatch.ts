@@ -96,7 +96,7 @@ export function useRoomMatch(options: RoomMatchOptions) {
     socket?.close();
   }
 
-  function handle(message: ServerMessage): void {
+  function handle(message: ServerMessage, returning: boolean): void {
     switch (message.type) {
       case 'room':
         code.value = message.code;
@@ -146,7 +146,11 @@ export function useRoomMatch(options: RoomMatchOptions) {
         break;
       case 'error':
         error.value = { code: message.code };
-        if (seat.value === null || !TRANSIENT_ERRORS.includes(message.code)) {
+        if (
+          returning ||
+          seat.value === null ||
+          !TRANSIENT_ERRORS.includes(message.code)
+        ) {
           connection.value = 'error';
         }
         break;
@@ -183,8 +187,9 @@ export function useRoomMatch(options: RoomMatchOptions) {
         typeof event.data === 'string' ? event.data : '',
       );
       if (parsed.ok) {
+        const returning = reconnecting.value;
         stopRetrying();
-        handle(parsed.message);
+        handle(parsed.message, returning);
       } else {
         fail({ code: 'invalid-message' });
       }

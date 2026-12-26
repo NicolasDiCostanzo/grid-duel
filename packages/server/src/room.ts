@@ -8,10 +8,11 @@ import {
 import { DurableObject } from 'cloudflare:workers';
 import {
   DEFAULT_MESSAGE_WINDOW_MS,
-  DEFAULT_WINDOW_MS,
   LIMITS,
   MESSAGE_LIMIT,
-  type Limiter,
+  RETURN_LIMIT,
+  underLimit,
+  type LimiterEnv,
 } from './limiter';
 import { randomSeed } from './room-codes';
 import {
@@ -28,12 +29,10 @@ import {
   type Room as RoomState,
 } from './room-logic';
 import { restoreRoom, snapshot, type StoredRoom } from './room-storage';
+import { setting } from './settings';
 
-export type Env = {
+export type Env = LimiterEnv & {
   ROOM: DurableObjectNamespace<Room>;
-  LIMITER: DurableObjectNamespace<Limiter>;
-  RATE_LIMIT_SCALE?: string;
-  RATE_WINDOW_MS?: string;
   MESSAGE_WINDOW_MS?: string;
   WAITING_TTL_MS?: string;
   FINISHED_TTL_MS?: string;
@@ -42,14 +41,17 @@ export type Env = {
   GATE_MS?: string;
 };
 
+type MessageWindow = { count: number; returns: number; resetAt: number };
+
 type Attachment = {
   code: string;
   mode: 'create' | 'join';
   token: string | null;
   seated: boolean;
   replaced: boolean;
-  address: string | null;
-  messages: { count: number; resetAt: number } | null;
+  left: boolean;
+  addressAllowed: boolean;
+  messages: MessageWindow | null;
 };
 
 const STORAGE_KEY = 'room';
@@ -58,13 +60,8 @@ const UPGRADED = 101;
 const DEFAULT_WAITING_TTL_MS = 15 * 60 * 1000;
 const DEFAULT_FINISHED_TTL_MS = 10 * 60 * 1000;
 
-const setting = (value: string | undefined, fallback: number): number => {
-  const parsed = value === undefined ? fallback : Number(value);
-  if (!Number.isInteger(parsed) || parsed <= 0) {
-    throw new Error(`Invalid setting: ${value}`);
-  }
-  return parsed;
-};
+const windowKey = (room: RoomState, token: string) =>
+  `messages:${room.tokens.indexOf(token)}`;
 
 const randomBytes = (length: number) =>
   crypto.getRandomValues(new Uint8Array(length));
@@ -73,7 +70,12 @@ export class Room extends DurableObject<Env> {
   async fetch(request: Request): Promise<Response> {
     const code = request.headers.get('x-room-code');
     const mode = request.headers.get('x-room-mode');
-    if (code === null || (mode !== 'create' && mode !== 'join')) {
+    const addressAllowed = request.headers.get('x-address-allowed');
+    if (
+      code === null ||
+      addressAllowed === null ||
+      (mode !== 'create' && mode !== 'join')
+    ) {
       throw new Error('The room was reached without the Worker headers');
     }
     if (mode === 'create' && (await this.load()) !== null) {
@@ -87,9 +89,8 @@ export class Room extends DurableObject<Env> {
       token: null,
       seated: false,
       replaced: false,
-      // An IPv6 client can rotate addresses within its prefix: group them by
-      // /64 if the address limit is abused that way.
-      address: request.headers.get('CF-Connecting-IP') ?? 'unknown',
+      left: false,
+      addressAllowed: addressAllowed === 'true',
       messages: null,
     });
     return new Response(null, { status: UPGRADED, webSocket: client });
@@ -104,10 +105,16 @@ export class Room extends DurableObject<Env> {
         ? parseClientMessage(data)
         : parseClientMessage('');
     const attachment = this.attachment(socket);
-    if (attachment.replaced) {
+    if (attachment.replaced || attachment.left) {
       return;
     }
-    if (attachment.seated && !this.countMessage(socket, attachment)) {
+    // `leave` is not counted: the client closes right after sending it.
+    const leaving = parsed.ok && parsed.message.type === 'leave';
+    if (
+      attachment.seated &&
+      !leaving &&
+      !this.countMessage(socket, attachment)
+    ) {
       this.send(socket, { type: 'error', code: 'rate-limited' });
       return;
     }
@@ -132,6 +139,9 @@ export class Room extends DurableObject<Env> {
         message.type === 'leave' ||
         message.type === 'ready'
       ) {
+        if (leaving) {
+          this.attach(socket, { ...attachment, left: true });
+        }
         await this.apply(socket, attachment.token, message);
         return;
       }
@@ -188,7 +198,7 @@ export class Room extends DurableObject<Env> {
     token: string,
     message: Extract<ClientMessage, { type: 'create' }>,
   ): Promise<void> {
-    if (!(await this.allowed('create', token, attachment.address))) {
+    if (!(await this.allowed('create', token, attachment.addressAllowed))) {
       return this.refuse(socket, attachment, 'rate-limited');
     }
     if ((await this.load()) !== null) {
@@ -201,7 +211,7 @@ export class Room extends DurableObject<Env> {
       token,
       engineVersion: ENGINE_VERSION,
     });
-    this.attach(socket, { ...attachment, seated: true, address: null });
+    this.attach(socket, { ...attachment, seated: true });
     await this.commit(room, null);
     this.dispatch(room, outputs, socket);
   }
@@ -215,13 +225,23 @@ export class Room extends DurableObject<Env> {
     const returning = (await this.load())?.tokens.includes(token) ?? false;
     if (
       !returning &&
-      !(await this.allowed('join', token, attachment.address))
+      !(await this.allowed('join', token, attachment.addressAllowed))
     ) {
       return this.refuse(socket, attachment, 'rate-limited');
     }
     const room = await this.load();
     if (room === null) {
       return this.refuse(socket, attachment, 'unknown-room');
+    }
+    let messages = attachment.messages;
+    if (returning) {
+      const window = this.messageWindow(
+        await this.seatMessages(room, token, socket),
+      );
+      if (window.returns >= this.scaled(RETURN_LIMIT)) {
+        return this.refuse(socket, attachment, 'rate-limited');
+      }
+      messages = { ...window, returns: window.returns + 1 };
     }
     const clock = this.clock();
     const settled = expire(room, clock);
@@ -231,48 +251,71 @@ export class Room extends DurableObject<Env> {
       return this.refuse(socket, attachment, refusal.message.code);
     }
     this.replaceSocketsOf(token, socket);
-    this.attach(socket, { ...attachment, seated: true, address: null });
+    this.attach(socket, { ...attachment, seated: true, messages });
     await this.commit(result.room, room.status);
     this.dispatch(result.room, [...settled.outputs, ...result.outputs], socket);
   }
 
-  private countMessage(socket: WebSocket, attachment: Attachment): boolean {
+  private messageWindow(previous: MessageWindow | null): MessageWindow {
     const now = Date.now();
+    if (previous !== null && now < previous.resetAt) {
+      return previous;
+    }
     const windowMs = setting(
       this.env.MESSAGE_WINDOW_MS,
       DEFAULT_MESSAGE_WINDOW_MS,
     );
-    const messages =
-      attachment.messages !== null && now < attachment.messages.resetAt
-        ? attachment.messages
-        : { count: 0, resetAt: now + windowMs };
-    const limit = MESSAGE_LIMIT * setting(this.env.RATE_LIMIT_SCALE, 1);
-    if (messages.count >= limit) {
+    return { count: 0, returns: 0, resetAt: now + windowMs };
+  }
+
+  private scaled(limit: number): number {
+    return limit * setting(this.env.RATE_LIMIT_SCALE, 1);
+  }
+
+  private countMessage(socket: WebSocket, attachment: Attachment): boolean {
+    const window = this.messageWindow(attachment.messages);
+    if (window.count >= this.scaled(MESSAGE_LIMIT)) {
       return false;
     }
     this.attach(socket, {
       ...attachment,
-      messages: { ...messages, count: messages.count + 1 },
+      messages: { ...window, count: window.count + 1 },
     });
     return true;
   }
 
-  // Other events wait, so none can change the room while the limiters answer.
-  private allowed(
-    action: keyof typeof LIMITS,
+  // The seat's window: on the socket still open, else saved when it closed.
+  private async seatMessages(
+    room: RoomState,
     token: string,
-    address: string | null,
+    joining: WebSocket,
+  ): Promise<MessageWindow | null> {
+    const [open] = this.socketsOf(token, joining);
+    if (open !== undefined) {
+      return this.attachment(open).messages;
+    }
+    const saved = await this.ctx.storage.get<MessageWindow>(
+      windowKey(room, token),
+    );
+    return saved ?? null;
+  }
+
+  // Other events wait, so none can change the room while the limiter answers.
+  private async allowed(
+    action: 'create' | 'join',
+    token: string,
+    addressAllowed: boolean,
   ): Promise<boolean> {
-    const scale = setting(this.env.RATE_LIMIT_SCALE, 1);
-    const windowMs = setting(this.env.RATE_WINDOW_MS, DEFAULT_WINDOW_MS);
-    const hit = (by: keyof (typeof LIMITS)[typeof action], key: string) =>
-      this.env.LIMITER.get(
-        this.env.LIMITER.idFromName(`${action}:${by}:${key}`),
-      ).hit(LIMITS[action][by] * scale, windowMs);
-    return this.ctx.blockConcurrencyWhile(
-      async () =>
-        (await hit('identifier', token)) &&
-        (await hit('address', address ?? 'unknown')),
+    return (
+      addressAllowed &&
+      this.ctx.blockConcurrencyWhile(() =>
+        underLimit(
+          this.env,
+          `${action}:identifier:${token}`,
+          LIMITS[action].identifier,
+          false,
+        ),
+      )
     );
   }
 
@@ -304,6 +347,12 @@ export class Room extends DurableObject<Env> {
     const room = await this.load(socket);
     if (room === null || this.socketsOf(attachment.token, socket).length > 0) {
       return;
+    }
+    if (attachment.messages !== null) {
+      await this.ctx.storage.put(
+        windowKey(room, attachment.token),
+        attachment.messages,
+      );
     }
     const result = step(
       room,

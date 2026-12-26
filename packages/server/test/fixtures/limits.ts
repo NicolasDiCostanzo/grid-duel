@@ -15,6 +15,11 @@ export const SHORT_WINDOW = {
 export const MESSAGE_LIMIT = 20;
 export const AFTER_SHORT_WINDOW_MS = 2200;
 export const RETURNS = 25;
+export const RETURN_LIMIT = 30;
+export const CONNECT_LIMIT = 120;
+export const CREATE_ADDRESS_LIMIT = 20;
+export const JOIN_ADDRESS_LIMIT = 60;
+export const CREATE_IDENTIFIER_LIMIT = 5;
 
 export const token = (n: number) => n.toString(16).padStart(32, '0');
 export const address = (group: number, n: number) => `10.0.${group}.${n}`;

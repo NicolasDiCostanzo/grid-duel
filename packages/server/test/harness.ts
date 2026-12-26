@@ -9,6 +9,7 @@ const ENTRY = join(import.meta.dirname, '../src/worker.ts');
 const WAIT_MS = 2000;
 const POLL_MS = 10;
 const QUIET_WAIT_MS = 200;
+const DEFAULT_ADDRESS = '10.255.0.1';
 
 export type Client = {
   log: ServerMessage[];
@@ -53,11 +54,12 @@ const upgrade = { headers: { Upgrade: 'websocket' } };
 
 export async function startServer(
   bindings: Record<string, string> = {},
+  entry = ENTRY,
 ): Promise<Server> {
   const dir = await mkdtemp(join(tmpdir(), 'room-server-'));
   const bundle = join(dir, 'worker.mjs');
   await build({
-    entryPoints: [ENTRY],
+    entryPoints: [entry],
     outfile: bundle,
     bundle: true,
     format: 'esm',
@@ -81,14 +83,10 @@ export async function startServer(
   await miniflare.ready;
 
   return {
-    async connect(path, address) {
+    async connect(path, address = DEFAULT_ADDRESS) {
       const response = await miniflare.dispatchFetch(
         `http://localhost${path}`,
-        address === undefined
-          ? upgrade
-          : {
-              headers: { ...upgrade.headers, 'CF-Connecting-IP': address },
-            },
+        { headers: { ...upgrade.headers, 'CF-Connecting-IP': address } },
       );
       const socket = response.webSocket;
       if (socket === null) {

@@ -192,6 +192,21 @@ describe('useRoomMatch', () => {
     },
   );
 
+  it('stops retrying when a returning player is rate-limited', () => {
+    vi.useFakeTimers();
+    const { match, sockets } = disconnected();
+    vi.advanceTimersByTime(1_000);
+    sockets[1]?.open();
+    sockets[1]?.receive({ type: 'error', code: 'rate-limited' });
+    sockets[1]?.drop();
+    vi.advanceTimersByTime(5_000);
+
+    expect(match.phase.value).toBe('error');
+    expect(match.error.value).toEqual({ code: 'rate-limited' });
+    expect(sockets).toHaveLength(2);
+    vi.useRealTimers();
+  });
+
   it('stops on a server message that fails validation', () => {
     const { match, socket } = playing();
     socket().receive({ type: 'cheat' });

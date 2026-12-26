@@ -1,9 +1,15 @@
+import { join as joinPath } from 'node:path';
 import type { ServerMessage } from '@game/protocol';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   AFTER_SHORT_WINDOW_MS,
+  CONNECT_LIMIT,
+  CREATE_ADDRESS_LIMIT,
+  CREATE_IDENTIFIER_LIMIT,
+  JOIN_ADDRESS_LIMIT,
   MESSAGE_LIMIT,
   REAL_LIMITS,
+  RETURN_LIMIT,
   RETURNS,
   SHORT_WINDOW,
   UNKNOWN_CODE,
@@ -61,7 +67,29 @@ async function exhaustedMover(server: Server) {
   }
   mover.send(move);
   await mover.waitFor(isError);
-  return { mover, opponent, move };
+  return { join, mover, opponent, move, turn };
+}
+
+async function room(server: Server, group: number) {
+  const host = await attempt(server, create, token(group), address(group, 1));
+  if (host.answer.type !== 'room') {
+    throw new Error('The room was not created');
+  }
+  const join = { type: 'join', code: host.answer.code } as const;
+  const guest = () =>
+    attempt(server, join, token(group + 1), address(group, 2));
+  return { host: host.client, join, guest };
+}
+
+async function silent(
+  server: Server,
+  path: string,
+  from: string,
+  count: number,
+) {
+  for (let n = 0; n < count; n++) {
+    await server.connect(path, from);
+  }
 }
 
 const create = { type: 'create' } as const;
@@ -127,6 +155,154 @@ describe('rate limits', () => {
       expect(answer.type).toBe('room');
     }
   }, 20_000);
+
+  it('lets a player over the message limit leave at once', async () => {
+    const { mover, opponent } = await exhaustedMover(server);
+
+    mover.send({ type: 'leave' });
+
+    await opponent.waitFor((message) => message.type === 'ended');
+  });
+
+  it('ignores every message that follows a leave', async () => {
+    const { host, guest } = await room(server, 20);
+    await guest();
+
+    host.send({ type: 'leave' });
+    host.send({ type: 'create', boardSize: '2x2' });
+    await quiet();
+
+    expect(host.log.filter(isError)).toEqual([]);
+  });
+
+  it('counts a connection that stays silent against its address', async () => {
+    const from = address(30, 0);
+    await silent(server, '/ws/new', from, CREATE_ADDRESS_LIMIT);
+
+    const { answer } = await attempt(server, create, token(30), from);
+
+    expect(answer).toEqual(rateLimited);
+  });
+
+  it('spares the identifier counter when the address is over', async () => {
+    const from = address(31, 0);
+    await silent(server, '/ws/new', from, CREATE_ADDRESS_LIMIT);
+    for (let n = 0; n < CREATE_IDENTIFIER_LIMIT; n++) {
+      await attempt(server, create, token(31), from);
+    }
+
+    const { answer } = await attempt(server, create, token(31), address(31, 1));
+
+    expect(answer.type).toBe('room');
+  });
+
+  it('lets a player return from an address over its join limit', async () => {
+    const { guest } = await room(server, 32);
+    await guest();
+    await silent(
+      server,
+      `/ws/${UNKNOWN_CODE}`,
+      address(32, 2),
+      JOIN_ADDRESS_LIMIT,
+    );
+
+    expect((await guest()).answer.type).toBe('room');
+  }, 20_000);
+
+  it('refuses the upgrade of an address that opens too many', async () => {
+    const from = address(33, 0);
+    await silent(server, `/ws/${UNKNOWN_CODE}`, from, CONNECT_LIMIT);
+
+    await expect(server.connect('/ws/new', from)).rejects.toThrow('429');
+  }, 20_000);
+
+  it('counts two IPv6 addresses of one /64 together', async () => {
+    await silent(server, '/ws/new', '2001:db8:1:1::1', CREATE_ADDRESS_LIMIT);
+
+    const { answer } = await attempt(
+      server,
+      create,
+      token(34),
+      '2001:db8:1:1:ffff::2',
+    );
+
+    expect(answer).toEqual(rateLimited);
+  });
+
+  it.each([
+    ['a connection it replaces', false],
+    ['a connection that closed', true],
+  ])('still counts the messages sent from %s', async (_name, closes) => {
+    const { join, mover, opponent, move, turn } = await exhaustedMover(server);
+    if (closes) {
+      mover.close();
+      await opponent.waitFor(
+        (message) => message.type === 'opponent' && !message.connected,
+      );
+    }
+
+    const back =
+      turn === 0
+        ? await attempt(server, join, token(910), address(9, 10))
+        : await attempt(server, join, token(911), address(9, 11));
+    back.client.send(move);
+
+    expect(await back.client.waitFor(isError)).toEqual(rateLimited);
+  });
+
+  it('refuses a seat that returns too many times', async () => {
+    const { join } = await room(server, 35);
+    const back = () => attempt(server, join, token(35), address(35, 3));
+
+    for (let n = 0; n < RETURN_LIMIT; n++) {
+      expect((await back()).answer.type).toBe('room');
+    }
+
+    expect((await back()).answer).toEqual(rateLimited);
+  }, 20_000);
+});
+
+describe('unavailable limiter', () => {
+  const STRANGER = token(42);
+  let server: Server;
+  beforeAll(async () => {
+    server = await startServer(
+      {
+        ...REAL_LIMITS,
+        BROKEN_LIMITERS: [
+          `join:identifier:${STRANGER}`,
+          `join:address:${address(50, 2)}`,
+        ].join(','),
+      },
+      joinPath(
+        import.meta.dirname,
+        '../test/fixtures/broken-limiter-worker.ts',
+      ),
+    );
+  });
+  afterAll(() => server.close());
+
+  it('refuses the new player and keeps the seated ones', async () => {
+    const { host, join, guest } = await room(server, 40);
+    const seated = await guest();
+
+    const { answer } = await attempt(server, join, STRANGER, address(40, 3));
+    await quiet();
+
+    expect(answer).toEqual(rateLimited);
+    expect(host.isClosed()).toBe(false);
+    expect(seated.client.isClosed()).toBe(false);
+  });
+
+  it('lets a seated player return', async () => {
+    const { join } = await room(server, 50);
+    const guest = (from: string) => attempt(server, join, token(51), from);
+    await guest(address(50, 1));
+
+    const { answer } = await guest(address(50, 2));
+
+    expect(answer.type).toBe('room');
+  });
 });
 
 describe('rate limit window', () => {

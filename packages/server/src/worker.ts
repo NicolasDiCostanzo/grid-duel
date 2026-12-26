@@ -1,4 +1,5 @@
-import { Limiter } from './limiter';
+import { clientAddress } from './client-address';
+import { LIMITS, Limiter, underLimit } from './limiter';
 import { Room, type Env } from './room';
 import { CODE_PATTERN, generateCode, tryCodes } from './room-codes';
 
@@ -10,6 +11,7 @@ const NOT_FOUND = 404;
 const UPGRADE_REQUIRED = 426;
 const UNAVAILABLE = 503;
 const CONFLICT = 409;
+const TOO_MANY_REQUESTS = 429;
 
 const randomBytes = (length: number) =>
   crypto.getRandomValues(new Uint8Array(length));
@@ -18,10 +20,12 @@ const forward = (
   request: Request,
   code: string,
   mode: 'create' | 'join',
+  addressAllowed: boolean,
 ): Request => {
   const headers = new Headers(request.headers);
   headers.set('x-room-code', code);
   headers.set('x-room-mode', mode);
+  headers.set('x-address-allowed', String(addressAllowed));
   return new Request(request.url, { headers });
 };
 
@@ -38,15 +42,34 @@ export default {
         status: UPGRADE_REQUIRED,
       });
     }
+    const address = clientAddress(request.headers);
+    const open = await underLimit(
+      env,
+      `connect:address:${address}`,
+      LIMITS.connect.address,
+      true,
+    );
+    if (!open) {
+      return new Response('Too many connections', {
+        status: TOO_MANY_REQUESTS,
+      });
+    }
+    const mode = path === 'NEW' ? 'create' : 'join';
+    const addressAllowed = await underLimit(
+      env,
+      `${mode}:address:${address}`,
+      LIMITS[mode].address,
+      false,
+    );
     const room = (code: string) => env.ROOM.get(env.ROOM.idFromName(code));
-    if (path !== 'NEW') {
-      return room(path).fetch(forward(request, path, 'join'));
+    if (mode === 'join') {
+      return room(path).fetch(forward(request, path, mode, addressAllowed));
     }
     const created = await tryCodes(
       () => generateCode(randomBytes),
       async (code) => {
         const response = await room(code).fetch(
-          forward(request, code, 'create'),
+          forward(request, code, mode, addressAllowed),
         );
         return response.status === CONFLICT ? null : response;
       },

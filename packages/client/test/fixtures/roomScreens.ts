@@ -3,7 +3,7 @@ export const SHARE_URL = 'https://play.test/en/play/';
 export const roomErrorTexts = [
   ['room-full', 'This room is already full.'],
   ['unknown-room', 'This room does not exist or has expired.'],
-  ['rate-limited', 'Too many attempts. Wait a minute and try again.'],
+  ['rate-limited', 'Too many attempts. Wait a moment and try again.'],
   ['connection-lost', 'The connection to the server was lost.'],
   ['unreachable', 'The server could not be reached.'],
   ['invalid-message', 'The server sent something unexpected.'],

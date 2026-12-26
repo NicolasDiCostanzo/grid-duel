@@ -42,7 +42,7 @@ export const en = {
       'illegal-move': 'The server refused this move.',
       'not-your-turn': 'It is not your turn.',
       'round-pending': 'Wait for your opponent to continue.',
-      'rate-limited': 'Too many attempts. Wait a minute and try again.',
+      'rate-limited': 'Too many attempts. Wait a moment and try again.',
       replaced: 'This match is open in another tab or window.',
     },
   },
