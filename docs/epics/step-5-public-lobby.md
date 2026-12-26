@@ -76,7 +76,7 @@ Penalties, ratings.
 
 ---
 
-## Epic 5.4: Moderation: report and block
+## Epic 5.4: Moderation: block
 
 Project: grid-duel, a free two-player web board game inspired by Flockade. Roadmap step 5, epic 5.4 of 5.
 Read first: CLAUDE.md, docs/reference/PLAN.md (sections 2, 8, 10), RULES.md.
@@ -84,17 +84,16 @@ Skills to use: accessibility.
 Depends on: 5.2. Present a plan for this epic and wait for validation before coding. Privacy items (PLAN section 10) need the user's agreement first.
 
 ### Goal
-Players can protect themselves in the social features that exist: nicknames and emotes from step 2.
+Players can choose not to meet an opponent again.
 
 ### Behaviours (target for tests)
-- Block: a player can block an opponent identifier so they are never matched with it again, and can mute their emotes in a match. Stored against the blocker's identifier only.
-- Report: a player can report an opponent (nickname or emote abuse) with a reason from a fixed list; the report stores the identifiers and the game record reference and nothing else. How reports reach the operator is decided with the user (a daily list, an email, a Discord message).
-- Reports and blocks are the first durable data tied to an identifier. This epic defines their retention, deletes them when the identifier is reset (adding the server call to the reset button), and updates the privacy notice.
+- Block: a player can block an opponent identifier so they are never matched with it again,. Stored against the blocker's identifier only.
+- Blocks are the first durable data tied to an identifier. This epic defines their retention, deletes them when the identifier is reset (adding the server call to the reset button), and updates the privacy notice.
 - The privacy notice is updated for what is stored; the user approves it.
 - No free-text chat is added.
 
 ### Done when
-Tests cover block, report, retention and identity reset. `npm test` passes.
+Tests cover block, retention and identity reset. `npm test` passes.
 
 ### Out of scope
 Automated sanctions, appeals, an admin console.

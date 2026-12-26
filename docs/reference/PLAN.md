@@ -21,7 +21,7 @@ The game follows the original Flockade rules as documented on the Cult of the La
 These hold for the whole project. Each has a reason so you can apply it to cases not listed.
 
 - **Original branding.** The product name, domain, piece names, blessing names, illustrations, sounds and texts are ours, because names and art are protected even though mechanics are not. The words "Flockade" and "Cult of the Lamb" appear only in factual descriptive sentences on content pages (see §7), with a visible "not affiliated with Massive Monster or Devolver Digital" line.
-- **No account, pseudonymous identity.** Each browser gets an anonymous identifier on first visit, kept in its localStorage. No email, no password, no third-party login. In multiplayer the browser sends the identifier as a token in the first message, and it binds a seat in a room. The server keeps nothing about a player beyond the life of the room, and finished games are stored without any link to a player (§8). If the browser erases its storage (Safari can after 7 days without a visit), the player simply gets a new identifier. No server-set cookie. Durable per-player data (report and block lists, history, accounts) is introduced only by the step that needs it (§11, steps 5 and 7), together with its privacy notice update. Because the token travels in the protocol, wrapped apps (§11, step 8), which run from another origin, can play.
+- **No account, pseudonymous identity.** Each browser gets an anonymous identifier on first visit, kept in its localStorage. No email, no password, no third-party login. In multiplayer the browser sends the identifier as a token in the first message, and it binds a seat in a room. The server keeps nothing about a player beyond the life of the room, and finished games are stored without any link to a player (§8). If the browser erases its storage (Safari can after 7 days without a visit), the player simply gets a new identifier. No server-set cookie. Durable per-player data (block lists, history, accounts) is introduced only by the step that needs it (§11, steps 5 and 7), together with its privacy notice update. Because the token travels in the protocol, wrapped apps (§11, step 8), which run from another origin, can play.
 - **Fair online play.** In multiplayer the server decides: random draws happen server-side and a client cannot alter the game state on its own. Every game can be replayed from a recorded seed.
 - **Pieces are distinguishable by shape, not only colour.** Colour-blind players and small cells on mobile both need this. It also constrains the future illustration brief.
 - **Everything the player sees is a placeholder until decided.** No name has been chosen: not the product name, not the pieces, effects or categories (§13). No visual direction has been chosen either: the first release uses simple placeholder shapes, sounds and colours. Both must be trivial to replace later:
@@ -130,7 +130,7 @@ Done when: the engine implements every rule, piece and effect from the wiki (wit
 Done when: home, rules and FAQ exist in English with schema, sitemap and OG image; non-affiliation line present; site registered in Search Console and Bing; privacy notice and identity reset exist.
 
 **Step 2: rooms and friend code**
-Done when: a room can be created and joined by code; a full match plays between two browsers with the server in control of the game; a disconnected player returns to their game; timers, forfeits, rate limits, nickname filter and emotes work; finished games are stored as anonymous records; legal pages published. Soft launch to friends.
+Done when: a room can be created and joined by code; a full match plays between two browsers with the server in control of the game; a disconnected player returns to their game; timers, forfeits and rate limits work; finished games are stored as anonymous records; legal pages published. Soft launch to friends.
 
 **Step 3: duel-phase feel and onboarding**
 Done when: duel animations (hit-stop, shake, slow motion) and one sound per blessing family exist; interactive tutorial (90 s, covering placement, a duel and a blessing) and rematch button exist. The shareable result card is optional (docs/epics/optionnal.md).
@@ -139,7 +139,7 @@ Done when: duel animations (hit-stop, shake, slow motion) and one sound per bles
 Done when: illustrated visuals replace the placeholders without changes to game logic (the §2 acceptance test is how this is checked); music layers and SFX set complete; PWA installable with offline solo; analytics and error tracking live.
 
 **Step 5: public lobby or quick match**
-Done when: strangers can be matched without sharing a code; abandons and idle rooms are handled; moderation (report, block) exists for whatever social features are present. Public launch posts.
+Done when: strangers can be matched without sharing a code; abandons and idle rooms are handled; a player can block an opponent. Public launch posts.
 
 **Step 6: localisation**
 Done when: the game, the tutorial and the content pages exist in English, French, Spanish and German, with a language switcher, `hreflang` and per-locale sitemaps; a native or fluent reviewer has checked each language's game vocabulary (the piece, blessing and Shepherd names in particular); the final names from §13 are in place in every locale.

@@ -71,7 +71,7 @@ The server accepts the anonymous identifier as a seat token and keeps nothing ab
 The documentation is approved by the user. `npm test` still passes.
 
 ### Out of scope
-Accounts and magic links (step 7); report and block lists (step 5), the first durable per-identifier data.
+Accounts and magic links (step 7); block lists (step 5), the first durable per-identifier data.
 
 ---
 
@@ -98,7 +98,7 @@ Two browsers can play a full match through a room code.
 The two-browser end-to-end test passes and `npm test` passes.
 
 ### Out of scope
-Timers, reconnect (2.5), nicknames and emotes (2.6).
+Timers, reconnect (2.5).
 
 ---
 
@@ -130,26 +130,26 @@ Public matchmaking and idle room cleanup (step 5).
 
 ---
 
-## Epic 2.6: Rate limits, nickname filter, emotes
+## Epic 2.6: Rate limits
 
 Project: grid-duel, a free two-player web board game inspired by Flockade. Roadmap step 2, epic 2.6 of 8.
-Read first: CLAUDE.md, docs/reference/PLAN.md (sections 2, 8, 9), RULES.md.
+Read first: CLAUDE.md, docs/reference/PLAN.md (sections 2, 8, 10), RULES.md, docs/protocol.md.
 Depends on: 2.2, 2.4. Present a plan for this epic and wait for validation before coding.
 
 ### Goal
-Basic abuse protection and light social features that carry no free text between players.
+Basic abuse protection.
 
 ### Behaviours (target for tests)
-- Rate limits on room creation, join attempts and messages per identifier and per address (limits chosen in the plan and listed in the protocol document).
-- Optional nickname with length and character rules and a profanity filter. Word lists must come from a source with a licence compatible with AGPL-3.0 and cover English now, other languages at step 6; record the source in README.md and ask before adding it.
-- Emotes: a fixed set of preset reactions, shown through translation keys and sent as ids, never as free text.
-- Everything hits the server first: the client never decides.
+- Room creation: 5 per minute per identifier and 20 per address. Join attempts, unknown codes included: 20 per minute per identifier and 60 per address. A player returning to their own seat is not counted.
+- Messages: 20 per 10 seconds per connection.
+- A refused request gets the `rate-limited` error and leaves the game unchanged. The limits are listed in the protocol document.
+- The server counts, never the client. An address is stored for at most 60 seconds.
 
 ### Done when
-Tests cover limits (accepted, rejected, reset), nickname validation and the emote whitelist. `npm test` passes.
+Tests cover limits (accepted, rejected, reset). `npm test` passes.
 
 ### Out of scope
-Report and block (step 5).
+Block (step 5).
 
 ---
 
@@ -164,7 +164,7 @@ Finished games are stored anonymously, and old data is removed according to the 
 
 ### Behaviours (target for tests)
 - Storage choice between D1 and KV (PLAN section 4) made in the plan with its reason: the data is one write-once row per match with no relations, so KV is possible, while D1 helps queries for balance analysis. Verify limits and pricing in the official documentation (D1's free plan: 5 million rows read and 100,000 rows written per day, queries failing once a limit is passed) and ask before anything that costs money.
-- Stored: finished game records (seed, board size, moves, engine version, result, timeout or forfeit flags) with no identifier and no nickname.
+- Stored: finished game records (seed, board size, moves, engine version, result, timeout or forfeit flags) with no identifier.
 - Finished rooms are deleted shortly after the match ends (10-minute grace period, see the protocol document); game records are kept, and their retention period is decided with the user.
 - A replay check: any stored record can be replayed to the same result.
 
