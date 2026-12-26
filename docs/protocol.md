@@ -35,7 +35,7 @@ A client opens `wss://<server>/ws/<code>` for an existing room, or `/ws/new` to 
 | `ended`    | `winner`, `reason`                 | The match is over: `result` (played to the end) or `forfeit`.                            |
 | `error`    | `code`                             | A request was refused. The game state is unchanged.                                      |
 
-Error codes: `unknown-room` (no such code, or expired), `room-full` (both seats taken), `not-your-turn`, `illegal-move`, `bad-message`, `round-pending` (a move was sent before the next round started).
+Error codes: `unknown-room` (no such code, or expired), `room-full` (both seats taken), `not-your-turn`, `illegal-move`, `bad-message`, `round-pending` (a move was sent before the next round started), `rate-limited` (too many attempts, see Rate limits).
 
 ## Flow
 
@@ -48,7 +48,7 @@ Error codes: `unknown-room` (no such code, or expired), `room-full` (both seats 
 
 A closed socket is a disconnection, not a forfeit: the other player gets `opponent {connected: false}` and the seat stays bound to its token, so the player can return with `hello` and `join`. A seat that stays disconnected for 60 seconds forfeits (see Timers and forfeits). The room lifetimes below also apply: a room that expired or was deleted cannot be rejoined, so a creator who disconnects from a waiting room cannot return after 15 minutes.
 
-A seat is bound to the `token` of the player who took it. A connection that presents the same token for the same room takes over that seat (a second tab replaces the first, whose socket is closed with code 4001 so that its client stops instead of reconnecting); any other token gets `room-full`. The token is the browser's anonymous identifier, a secret known only to its browser: the server never sends it to the other player. The server keeps it only for the life of the room and deletes it with the room shortly after the match ends. It sets and reads no cookie, so a wrapped app on another origin works the same way.
+A seat is bound to the `token` of the player who took it. A connection that presents the same token for the same room takes over that seat (a second tab replaces the first, whose socket is closed with code 4001 so that its client stops instead of reconnecting); any other token gets `room-full`. The token is the browser's anonymous identifier, a secret known only to its browser: the server never sends it to the other player. The server keeps it only for the life of the room and deletes it with the room shortly after the match ends. It sets and reads no cookie, so a wrapped app on another origin works the same way. The only other copy of the token is a rate limit counter, kept for at most 60 seconds.
 
 ## Timers and forfeits
 
@@ -64,6 +64,24 @@ A seat is bound to the `token` of the player who took it. A connection that pres
 
 Readers are strict: a message with an unknown key is refused. A browser accepts a server that predates the timers (`moveMsLeft`, `gate` and `returnMsLeft` absent are read as `null`), so a server rollback is safe for up-to-date browsers. An older browser refuses the new keys and closes the connection (`invalid-message`) while the new server keeps the match running. Ship the browser before the server, and reload any tab opened before a server deploy.
 
+## Rate limits
+
+| Request    | Per identifier | Per address    |
+| ---------- | -------------- | -------------- |
+| connection | none           | 120 per minute |
+| `create`   | 5 per minute   | 20 per minute  |
+| `join`     | 20 per minute  | 60 per minute  |
+
+The address limits are counted when the connection opens: a connection to `/ws/new` counts as a `create` and a connection to `/ws/<code>` as a `join`, whatever it sends afterwards. IPv6 addresses are counted by their /64 prefix. A `join` with an unknown code counts. A player returning to their own seat adds to the address counter and is never refused by the `create` or `join` limits. Over one of these two limits, the server answers `error rate-limited` and closes the socket. Over the connection limit, the server accepts the socket and closes it at once with code 4029, returning players included: a new client shows the `rate-limited` message, and a reconnecting one keeps retrying. A window starts at the first counted request and lasts 60 seconds.
+
+Once seated, a seat may send 20 messages per 10 seconds, counted across reconnections. A message over the limit gets `error rate-limited` and is ignored, and the connection stays open. `leave` is not counted, and the server ignores anything sent after it on the same connection. A seat may also return 30 times per 10 seconds; over that, the server answers `error rate-limited` and closes the socket. A client that gets `rate-limited` while reconnecting stops retrying.
+
+A room keeps at most 8 connections that have no seat yet. A new one over that closes the oldest with code 4029.
+
+If a counter cannot be reached, new `create` and `join` requests are refused with `rate-limited`, while returning players and the connection limit let the request through.
+
+The server counts each identifier and each address (IP) in a counter that is deleted when its window ends. The address is kept nowhere else.
+
 ## Room code
 
 6 characters from `ABCDEFGHJKMNPQRSTUVWXYZ23456789` (no `0 O 1 I L`), case-insensitive, about 887 million combinations. The server picks another code on a collision.
@@ -76,5 +94,4 @@ Readers are strict: a message with an unknown key is refused. A browser accepts 
 
 ## Later
 
-- Rate limits and their values (2.6) are listed here when chosen.
 - `engineVersion` is stored with each room (2.2) and is not part of any message. A room stored under another engine version than the running one is closed: its players get `unknown-room`.

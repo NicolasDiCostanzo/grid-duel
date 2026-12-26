@@ -11,7 +11,7 @@ import {
   stateMessage,
   transientErrors,
 } from '../../test/fixtures/roomMatch';
-import { REPLACED_CLOSE_CODE } from '@game/protocol';
+import { RATE_LIMITED_CLOSE_CODE, REPLACED_CLOSE_CODE } from '@game/protocol';
 import { FakeSocket } from '../../test/helpers/socket';
 import { useRoomMatch } from './useRoomMatch';
 
@@ -192,6 +192,21 @@ describe('useRoomMatch', () => {
     },
   );
 
+  it('stops retrying when a returning player is rate-limited', () => {
+    vi.useFakeTimers();
+    const { match, sockets } = disconnected();
+    vi.advanceTimersByTime(1_000);
+    sockets[1]?.open();
+    sockets[1]?.receive({ type: 'error', code: 'rate-limited' });
+    sockets[1]?.drop();
+    vi.advanceTimersByTime(5_000);
+
+    expect(match.phase.value).toBe('error');
+    expect(match.error.value).toEqual({ code: 'rate-limited' });
+    expect(sockets).toHaveLength(2);
+    vi.useRealTimers();
+  });
+
   it('stops on a server message that fails validation', () => {
     const { match, socket } = playing();
     socket().receive({ type: 'cheat' });
@@ -220,6 +235,15 @@ describe('useRoomMatch', () => {
     socket().fail();
     expect(match.phase.value).toBe('error');
     expect(match.error.value).toEqual({ code: 'unreachable' });
+  });
+
+  it('says why a connection is refused for opening too many', () => {
+    const { match, socket } = setup();
+    match.create('2x2');
+    socket().open();
+    socket().drop(RATE_LIMITED_CLOSE_CODE);
+    expect(match.phase.value).toBe('error');
+    expect(match.error.value).toEqual({ code: 'rate-limited' });
   });
 
   it.each([
@@ -304,6 +328,16 @@ describe('reconnection', () => {
     sockets[0]?.drop(1006);
     vi.advanceTimersByTime(1_000);
     expect(sockets).toHaveLength(2);
+    expect(match.reconnecting.value).toBe(true);
+  });
+
+  it('keeps trying when a retry is refused for opening too many', () => {
+    const { match, sockets } = dropped();
+    vi.advanceTimersByTime(1_000);
+    sockets[1]?.open();
+    sockets[1]?.drop(RATE_LIMITED_CLOSE_CODE);
+    vi.advanceTimersByTime(1_000);
+    expect(sockets).toHaveLength(3);
     expect(match.reconnecting.value).toBe(true);
   });
 

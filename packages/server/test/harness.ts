@@ -9,6 +9,7 @@ const ENTRY = join(import.meta.dirname, '../src/worker.ts');
 const WAIT_MS = 2000;
 const POLL_MS = 10;
 const QUIET_WAIT_MS = 200;
+const DEFAULT_ADDRESS = '10.255.0.1';
 
 export type Client = {
   log: ServerMessage[];
@@ -24,8 +25,9 @@ export type Client = {
 };
 
 export type Server = {
-  connect: (path: string) => Promise<Client>;
+  connect: (path: string, address?: string) => Promise<Client>;
   request: (path: string) => Promise<number>;
+  limiterCounter: (name: string) => Promise<unknown>;
   close: () => Promise<void>;
 };
 
@@ -53,11 +55,12 @@ const upgrade = { headers: { Upgrade: 'websocket' } };
 
 export async function startServer(
   bindings: Record<string, string> = {},
+  entry = ENTRY,
 ): Promise<Server> {
   const dir = await mkdtemp(join(tmpdir(), 'room-server-'));
   const bundle = join(dir, 'worker.mjs');
   await build({
-    entryPoints: [ENTRY],
+    entryPoints: [entry],
     outfile: bundle,
     bundle: true,
     format: 'esm',
@@ -72,16 +75,19 @@ export async function startServer(
     scriptPath: bundle,
     compatibilityDate: '2026-01-01',
     compatibilityFlags: ['web_socket_auto_reply_to_close'],
-    bindings,
-    durableObjects: { ROOM: { className: 'Room', useSQLite: true } },
+    bindings: { RATE_LIMIT_SCALE: '1000', ...bindings },
+    durableObjects: {
+      ROOM: { className: 'Room', useSQLite: true },
+      LIMITER: { className: 'Limiter', useSQLite: true },
+    },
   });
   await miniflare.ready;
 
   return {
-    async connect(path) {
+    async connect(path, address = DEFAULT_ADDRESS) {
       const response = await miniflare.dispatchFetch(
         `http://localhost${path}`,
-        upgrade,
+        { headers: { ...upgrade.headers, 'CF-Connecting-IP': address } },
       );
       const socket = response.webSocket;
       if (socket === null) {
@@ -122,6 +128,13 @@ export async function startServer(
     async request(path) {
       const response = await miniflare.dispatchFetch(`http://localhost${path}`);
       return response.status;
+    },
+    async limiterCounter(name) {
+      const limiters = await miniflare.getDurableObjectNamespace('LIMITER');
+      const limiter = limiters.get(limiters.idFromName(name));
+      return (
+        limiter as unknown as { stored: () => Promise<unknown> }
+      ).stored();
     },
     async close() {
       await miniflare.dispose();

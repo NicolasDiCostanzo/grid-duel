@@ -49,11 +49,16 @@ export const endings = [
   ['you forfeit', 1, 'forfeit', 'lost'],
 ] as const;
 
-export const fatalErrors = ['room-full', 'unknown-room'] as const;
+export const fatalErrors = [
+  'room-full',
+  'unknown-room',
+  'rate-limited',
+] as const;
 export const transientErrors = [
   'illegal-move',
   'not-your-turn',
   'round-pending',
+  'rate-limited',
 ] as const;
 
 export const openGate = { ready: false, opponentReady: true, msLeft: 20_000 };

@@ -1,6 +1,7 @@
 import type { BoardSize, GameView, Move } from '@game/engine';
 import {
   parseServerMessage,
+  RATE_LIMITED_CLOSE_CODE,
   REPLACED_CLOSE_CODE,
   type ErrorCode,
   type ServerMessage,
@@ -46,6 +47,7 @@ const TRANSIENT_ERRORS: readonly ErrorCode[] = [
   'illegal-move',
   'not-your-turn',
   'round-pending',
+  'rate-limited',
 ];
 
 export function useRoomMatch(options: RoomMatchOptions) {
@@ -95,7 +97,7 @@ export function useRoomMatch(options: RoomMatchOptions) {
     socket?.close();
   }
 
-  function handle(message: ServerMessage): void {
+  function handle(message: ServerMessage, returning: boolean): void {
     switch (message.type) {
       case 'room':
         code.value = message.code;
@@ -145,7 +147,11 @@ export function useRoomMatch(options: RoomMatchOptions) {
         break;
       case 'error':
         error.value = { code: message.code };
-        if (!TRANSIENT_ERRORS.includes(message.code)) {
+        if (
+          returning ||
+          seat.value === null ||
+          !TRANSIENT_ERRORS.includes(message.code)
+        ) {
           connection.value = 'error';
         }
         break;
@@ -182,8 +188,9 @@ export function useRoomMatch(options: RoomMatchOptions) {
         typeof event.data === 'string' ? event.data : '',
       );
       if (parsed.ok) {
+        const returning = reconnecting.value;
         stopRetrying();
-        handle(parsed.message);
+        handle(parsed.message, returning);
       } else {
         fail({ code: 'invalid-message' });
       }
@@ -192,10 +199,12 @@ export function useRoomMatch(options: RoomMatchOptions) {
       if (!current() || result.value !== null) return;
       if (event.code === REPLACED_CLOSE_CODE) {
         fail({ code: 'replaced' });
-      } else if (code.value === null) {
-        fail({ code: opened ? 'connection-lost' : 'unreachable' });
-      } else {
+      } else if (code.value !== null) {
         lose();
+      } else if (event.code === RATE_LIMITED_CLOSE_CODE) {
+        fail({ code: 'rate-limited' });
+      } else {
+        fail({ code: opened ? 'connection-lost' : 'unreachable' });
       }
     });
   }

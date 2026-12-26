@@ -19,7 +19,7 @@ At match end the player can save or share an image of the result.
 ### Behaviours (target for tests and checks)
 - A card showing the result, round scores and the board, built from design tokens, translation strings and the asset manifest (so a reskin changes it without code). Layouts tolerate strings 30 to 40 percent longer.
 - Image rendering approach chosen in the plan (library choice recorded in README.md with its licence; ask if unclear). Download button and the browser's share sheet when available.
-- No personal data on the card beyond an optional nickname the player already set.
+- No personal data on the card.
 - It doubles as the Open Graph image where that makes sense: decide in the plan whether a per-match image needs a server route, or whether the static image from step 1b stays and the card is only user-shared.
 - The card text is the product's placeholder names from the translation files, never the original's words.
 
