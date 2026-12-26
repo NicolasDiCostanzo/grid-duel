@@ -186,7 +186,7 @@ Depends on: 2.1 to 2.7. Present a plan for this epic and wait for validation bef
 The legal pages exist and friends can be invited.
 
 ### Behaviours (target for checks)
-- Update the privacy notice for the server: the identifier is sent to the server and kept only for the life of a room, finished games are stored as anonymous records, retention, no cookie, and the reset button stays in the browser.
+- Update the privacy notice for the server: the identifier is sent to the server and kept only for the life of a room, finished games are stored as anonymous records, the IP address is counted for at most 60 seconds to limit requests, retention, no cookie, and the reset button stays in the browser.
 - Publisher identification page required by the French LCEN: verify the current wording and whether an individual may name the host instead of themselves; the user supplies the facts.
 - Terms of use and a contact address, drafted for the user to approve. State that a lawyer should review them.
 - CONTRIBUTING.md present, published only after the copyright holder and contributor agreement are decided (PLAN sections 2 and 10, epic 8.1); repository description and topics set on GitHub (the user does the GitHub settings).

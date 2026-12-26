@@ -24,7 +24,7 @@ export type Client = {
 };
 
 export type Server = {
-  connect: (path: string) => Promise<Client>;
+  connect: (path: string, address?: string) => Promise<Client>;
   request: (path: string) => Promise<number>;
   close: () => Promise<void>;
 };
@@ -72,16 +72,23 @@ export async function startServer(
     scriptPath: bundle,
     compatibilityDate: '2026-01-01',
     compatibilityFlags: ['web_socket_auto_reply_to_close'],
-    bindings,
-    durableObjects: { ROOM: { className: 'Room', useSQLite: true } },
+    bindings: { RATE_LIMIT_SCALE: '1000', ...bindings },
+    durableObjects: {
+      ROOM: { className: 'Room', useSQLite: true },
+      LIMITER: { className: 'Limiter', useSQLite: true },
+    },
   });
   await miniflare.ready;
 
   return {
-    async connect(path) {
+    async connect(path, address) {
       const response = await miniflare.dispatchFetch(
         `http://localhost${path}`,
-        upgrade,
+        address === undefined
+          ? upgrade
+          : {
+              headers: { ...upgrade.headers, 'CF-Connecting-IP': address },
+            },
       );
       const socket = response.webSocket;
       if (socket === null) {

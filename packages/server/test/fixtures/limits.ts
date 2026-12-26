@@ -1,0 +1,15 @@
+export const limits = [
+  ['creations by one identifier', 'create', 'identifier', 5],
+  ['creations from one address', 'create', 'address', 20],
+  ['joins by one identifier, unknown codes included', 'join', 'identifier', 20],
+  ['joins from one address, unknown codes included', 'join', 'address', 60],
+] as const;
+
+export const UNKNOWN_CODE = 'ZZZ222';
+export const REAL_LIMITS = { RATE_LIMIT_SCALE: '1' };
+export const SHORT_WINDOW = { ...REAL_LIMITS, RATE_WINDOW_MS: '2000' };
+export const AFTER_SHORT_WINDOW_MS = 2200;
+export const RETURNS = 25;
+
+export const token = (n: number) => n.toString(16).padStart(32, '0');
+export const address = (group: number, n: number) => `10.0.${group}.${n}`;

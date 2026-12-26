@@ -28,6 +28,7 @@ export const errorCodes = [
   'illegal-move',
   'bad-message',
   'round-pending',
+  'rate-limited',
 ] as const;
 
 export const REPLACED_CLOSE_CODE = 4001;

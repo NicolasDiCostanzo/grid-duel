@@ -6,6 +6,7 @@ import {
   type ErrorCode,
 } from '@game/protocol';
 import { DurableObject } from 'cloudflare:workers';
+import { DEFAULT_WINDOW_MS, LIMITS, type Limiter } from './limiter';
 import { randomSeed } from './room-codes';
 import {
   DEFAULT_DISCONNECT_MS,
@@ -24,6 +25,9 @@ import { restoreRoom, snapshot, type StoredRoom } from './room-storage';
 
 export type Env = {
   ROOM: DurableObjectNamespace<Room>;
+  LIMITER: DurableObjectNamespace<Limiter>;
+  RATE_LIMIT_SCALE?: string;
+  RATE_WINDOW_MS?: string;
   WAITING_TTL_MS?: string;
   FINISHED_TTL_MS?: string;
   MOVE_MS?: string;
@@ -37,6 +41,7 @@ type Attachment = {
   token: string | null;
   seated: boolean;
   replaced: boolean;
+  address: string | null;
 };
 
 const STORAGE_KEY = 'room';
@@ -45,10 +50,10 @@ const UPGRADED = 101;
 const DEFAULT_WAITING_TTL_MS = 15 * 60 * 1000;
 const DEFAULT_FINISHED_TTL_MS = 10 * 60 * 1000;
 
-const ttl = (value: string | undefined, fallback: number): number => {
+const setting = (value: string | undefined, fallback: number): number => {
   const parsed = value === undefined ? fallback : Number(value);
   if (!Number.isInteger(parsed) || parsed <= 0) {
-    throw new Error(`Invalid lifetime: ${value}`);
+    throw new Error(`Invalid setting: ${value}`);
   }
   return parsed;
 };
@@ -74,6 +79,9 @@ export class Room extends DurableObject<Env> {
       token: null,
       seated: false,
       replaced: false,
+      // An IPv6 client can rotate addresses within its prefix: group them by
+      // /64 if the address limit is abused that way.
+      address: request.headers.get('CF-Connecting-IP') ?? 'unknown',
     });
     return new Response(null, { status: UPGRADED, webSocket: client });
   }
@@ -155,9 +163,9 @@ export class Room extends DurableObject<Env> {
   private clock(): Clock {
     return {
       now: Date.now(),
-      moveMs: ttl(this.env.MOVE_MS, DEFAULT_MOVE_MS),
-      disconnectMs: ttl(this.env.DISCONNECT_MS, DEFAULT_DISCONNECT_MS),
-      gateMs: ttl(this.env.GATE_MS, DEFAULT_GATE_MS),
+      moveMs: setting(this.env.MOVE_MS, DEFAULT_MOVE_MS),
+      disconnectMs: setting(this.env.DISCONNECT_MS, DEFAULT_DISCONNECT_MS),
+      gateMs: setting(this.env.GATE_MS, DEFAULT_GATE_MS),
     };
   }
 
@@ -167,6 +175,9 @@ export class Room extends DurableObject<Env> {
     token: string,
     message: Extract<ClientMessage, { type: 'create' }>,
   ): Promise<void> {
+    if (!(await this.allowed('create', token, attachment.address))) {
+      return this.refuse(socket, attachment, 'rate-limited');
+    }
     if ((await this.load()) !== null) {
       return this.refuse(socket, attachment, 'room-full');
     }
@@ -177,7 +188,7 @@ export class Room extends DurableObject<Env> {
       token,
       engineVersion: ENGINE_VERSION,
     });
-    this.attach(socket, { ...attachment, seated: true });
+    this.attach(socket, { ...attachment, seated: true, address: null });
     await this.commit(room, null);
     this.dispatch(room, outputs, socket);
   }
@@ -188,6 +199,13 @@ export class Room extends DurableObject<Env> {
     token: string,
     message: Extract<ClientMessage, { type: 'join' }>,
   ): Promise<void> {
+    const returning = (await this.load())?.tokens.includes(token) ?? false;
+    if (
+      !returning &&
+      !(await this.allowed('join', token, attachment.address))
+    ) {
+      return this.refuse(socket, attachment, 'rate-limited');
+    }
     const room = await this.load();
     if (room === null) {
       return this.refuse(socket, attachment, 'unknown-room');
@@ -200,9 +218,28 @@ export class Room extends DurableObject<Env> {
       return this.refuse(socket, attachment, refusal.message.code);
     }
     this.replaceSocketsOf(token, socket);
-    this.attach(socket, { ...attachment, seated: true });
+    this.attach(socket, { ...attachment, seated: true, address: null });
     await this.commit(result.room, room.status);
     this.dispatch(result.room, [...settled.outputs, ...result.outputs], socket);
+  }
+
+  // Other events wait, so none can change the room while the limiters answer.
+  private allowed(
+    action: keyof typeof LIMITS,
+    token: string,
+    address: string | null,
+  ): Promise<boolean> {
+    const scale = setting(this.env.RATE_LIMIT_SCALE, 1);
+    const windowMs = setting(this.env.RATE_WINDOW_MS, DEFAULT_WINDOW_MS);
+    const hit = (by: keyof (typeof LIMITS)[typeof action], key: string) =>
+      this.env.LIMITER.get(
+        this.env.LIMITER.idFromName(`${action}:${by}:${key}`),
+      ).hit(LIMITS[action][by] * scale, windowMs);
+    return this.ctx.blockConcurrencyWhile(
+      async () =>
+        (await hit('identifier', token)) &&
+        (await hit('address', address ?? 'unknown')),
+    );
   }
 
   private async apply(
@@ -258,11 +295,11 @@ export class Room extends DurableObject<Env> {
       await this.ctx.storage.setAlarm(due);
     } else if (previous === null) {
       await this.ctx.storage.setAlarm(
-        Date.now() + ttl(this.env.WAITING_TTL_MS, DEFAULT_WAITING_TTL_MS),
+        Date.now() + setting(this.env.WAITING_TTL_MS, DEFAULT_WAITING_TTL_MS),
       );
     } else if (previous !== 'ended' && room.status === 'ended') {
       await this.ctx.storage.setAlarm(
-        Date.now() + ttl(this.env.FINISHED_TTL_MS, DEFAULT_FINISHED_TTL_MS),
+        Date.now() + setting(this.env.FINISHED_TTL_MS, DEFAULT_FINISHED_TTL_MS),
       );
     }
   }

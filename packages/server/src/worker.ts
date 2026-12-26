@@ -1,7 +1,8 @@
+import { Limiter } from './limiter';
 import { Room, type Env } from './room';
 import { CODE_PATTERN, generateCode, tryCodes } from './room-codes';
 
-export { Room };
+export { Limiter, Room };
 
 const ROOM_PATH = /^\/ws\/([A-Za-z0-9]+)$/;
 const MAX_CODE_ATTEMPTS = 5;
