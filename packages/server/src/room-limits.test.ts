@@ -2,6 +2,7 @@ import type { ServerMessage } from '@game/protocol';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   AFTER_SHORT_WINDOW_MS,
+  MESSAGE_LIMIT,
   REAL_LIMITS,
   RETURNS,
   SHORT_WINDOW,
@@ -10,7 +11,13 @@ import {
   limits,
   token,
 } from '../test/fixtures/limits';
-import { pause, startServer, type Server } from '../test/harness';
+import {
+  pause,
+  quiet,
+  startServer,
+  type Client,
+  type Server,
+} from '../test/harness';
 
 const isAnswer = (message: ServerMessage) =>
   message.type === 'room' || message.type === 'error';
@@ -26,6 +33,35 @@ async function attempt(
   client.send({ type: 'hello', token: identifier });
   client.send(first.type === 'create' ? { ...first, boardSize: '2x2' } : first);
   return { client, answer: await client.waitFor(isAnswer) };
+}
+
+type State = Extract<ServerMessage, { type: 'state' }>;
+const isState = (message: ServerMessage): message is State =>
+  message.type === 'state';
+const isError = (message: ServerMessage) => message.type === 'error';
+
+async function exhaustedMover(server: Server) {
+  const host = await attempt(server, create, token(910), address(9, 10));
+  if (host.answer.type !== 'room') {
+    throw new Error('The room was not created');
+  }
+  const join = { type: 'join', code: host.answer.code } as const;
+  const guest = await attempt(server, join, token(911), address(9, 11));
+  const players: [Client, Client] = [host.client, guest.client];
+  const states = (await Promise.all(
+    players.map((player) => player.waitFor(isState)),
+  )) as [State, State];
+  const turn = states[0].view.moves.length > 0 ? 0 : 1;
+  const mover = players[turn];
+  const opponent = players[turn === 0 ? 1 : 0];
+  const move = { type: 'move', ...states[turn].view.moves[0] };
+
+  for (let n = 0; n < MESSAGE_LIMIT; n++) {
+    mover.send({ type: 'ready' });
+  }
+  mover.send(move);
+  await mover.waitFor(isError);
+  return { mover, opponent, move };
 }
 
 const create = { type: 'create' } as const;
@@ -69,6 +105,16 @@ describe('rate limits', () => {
     20_000,
   );
 
+  it('refuses the 21st message of a connection and changes nothing', async () => {
+    const { mover, opponent } = await exhaustedMover(server);
+    await quiet();
+
+    expect(mover.log.filter(isError)).toEqual([rateLimited]);
+    expect(mover.log.filter(isState)).toHaveLength(1);
+    expect(opponent.log.filter(isState)).toHaveLength(1);
+    expect(mover.isClosed()).toBe(false);
+  });
+
   it('does not count a player returning to their own seat', async () => {
     const host = await attempt(server, create, token(900), address(9, 0));
     if (host.answer.type !== 'room') {
@@ -100,5 +146,14 @@ describe('rate limit window', () => {
     await pause(AFTER_SHORT_WINDOW_MS);
 
     expect((await next()).answer.type).toBe('room');
+  }, 10_000);
+
+  it('accepts messages again once the window has passed', async () => {
+    const { mover, move } = await exhaustedMover(server);
+
+    await pause(AFTER_SHORT_WINDOW_MS);
+    mover.send(move);
+
+    await mover.waitFor(isState, mover.log.length);
   }, 10_000);
 });

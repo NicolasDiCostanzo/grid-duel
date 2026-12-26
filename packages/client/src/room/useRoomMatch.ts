@@ -46,6 +46,7 @@ const TRANSIENT_ERRORS: readonly ErrorCode[] = [
   'illegal-move',
   'not-your-turn',
   'round-pending',
+  'rate-limited',
 ];
 
 export function useRoomMatch(options: RoomMatchOptions) {
@@ -145,7 +146,7 @@ export function useRoomMatch(options: RoomMatchOptions) {
         break;
       case 'error':
         error.value = { code: message.code };
-        if (!TRANSIENT_ERRORS.includes(message.code)) {
+        if (seat.value === null || !TRANSIENT_ERRORS.includes(message.code)) {
           connection.value = 'error';
         }
         break;

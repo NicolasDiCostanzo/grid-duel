@@ -7,7 +7,12 @@ export const limits = [
 
 export const UNKNOWN_CODE = 'ZZZ222';
 export const REAL_LIMITS = { RATE_LIMIT_SCALE: '1' };
-export const SHORT_WINDOW = { ...REAL_LIMITS, RATE_WINDOW_MS: '2000' };
+export const SHORT_WINDOW = {
+  ...REAL_LIMITS,
+  RATE_WINDOW_MS: '2000',
+  MESSAGE_WINDOW_MS: '2000',
+};
+export const MESSAGE_LIMIT = 20;
 export const AFTER_SHORT_WINDOW_MS = 2200;
 export const RETURNS = 25;
 

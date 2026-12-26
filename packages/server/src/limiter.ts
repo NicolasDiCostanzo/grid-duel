@@ -5,6 +5,8 @@ export const LIMITS = {
   join: { identifier: 20, address: 60 },
 } as const;
 export const DEFAULT_WINDOW_MS = 60 * 1000;
+export const MESSAGE_LIMIT = 20;
+export const DEFAULT_MESSAGE_WINDOW_MS = 10 * 1000;
 
 const COUNT_KEY = 'count';
 

@@ -25,7 +25,7 @@ export default defineConfig({
       timeout: 120_000,
     },
     {
-      command: `npm run dev -w @game/server -- --port ${SERVER_PORT}`,
+      command: `npm run dev -w @game/server -- --port ${SERVER_PORT} --var RATE_LIMIT_SCALE:1000`,
       cwd: '../..',
       wait: { stdout: /Ready on/ },
       reuseExistingServer: false,

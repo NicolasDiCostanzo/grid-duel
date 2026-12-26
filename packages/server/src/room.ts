@@ -6,7 +6,13 @@ import {
   type ErrorCode,
 } from '@game/protocol';
 import { DurableObject } from 'cloudflare:workers';
-import { DEFAULT_WINDOW_MS, LIMITS, type Limiter } from './limiter';
+import {
+  DEFAULT_MESSAGE_WINDOW_MS,
+  DEFAULT_WINDOW_MS,
+  LIMITS,
+  MESSAGE_LIMIT,
+  type Limiter,
+} from './limiter';
 import { randomSeed } from './room-codes';
 import {
   DEFAULT_DISCONNECT_MS,
@@ -28,6 +34,7 @@ export type Env = {
   LIMITER: DurableObjectNamespace<Limiter>;
   RATE_LIMIT_SCALE?: string;
   RATE_WINDOW_MS?: string;
+  MESSAGE_WINDOW_MS?: string;
   WAITING_TTL_MS?: string;
   FINISHED_TTL_MS?: string;
   MOVE_MS?: string;
@@ -42,6 +49,7 @@ type Attachment = {
   seated: boolean;
   replaced: boolean;
   address: string | null;
+  messages: { count: number; resetAt: number } | null;
 };
 
 const STORAGE_KEY = 'room';
@@ -82,6 +90,7 @@ export class Room extends DurableObject<Env> {
       // An IPv6 client can rotate addresses within its prefix: group them by
       // /64 if the address limit is abused that way.
       address: request.headers.get('CF-Connecting-IP') ?? 'unknown',
+      messages: null,
     });
     return new Response(null, { status: UPGRADED, webSocket: client });
   }
@@ -96,6 +105,10 @@ export class Room extends DurableObject<Env> {
         : parseClientMessage('');
     const attachment = this.attachment(socket);
     if (attachment.replaced) {
+      return;
+    }
+    if (attachment.seated && !this.countMessage(socket, attachment)) {
+      this.send(socket, { type: 'error', code: 'rate-limited' });
       return;
     }
     if (!parsed.ok) {
@@ -221,6 +234,27 @@ export class Room extends DurableObject<Env> {
     this.attach(socket, { ...attachment, seated: true, address: null });
     await this.commit(result.room, room.status);
     this.dispatch(result.room, [...settled.outputs, ...result.outputs], socket);
+  }
+
+  private countMessage(socket: WebSocket, attachment: Attachment): boolean {
+    const now = Date.now();
+    const windowMs = setting(
+      this.env.MESSAGE_WINDOW_MS,
+      DEFAULT_MESSAGE_WINDOW_MS,
+    );
+    const messages =
+      attachment.messages !== null && now < attachment.messages.resetAt
+        ? attachment.messages
+        : { count: 0, resetAt: now + windowMs };
+    const limit = MESSAGE_LIMIT * setting(this.env.RATE_LIMIT_SCALE, 1);
+    if (messages.count >= limit) {
+      return false;
+    }
+    this.attach(socket, {
+      ...attachment,
+      messages: { ...messages, count: messages.count + 1 },
+    });
+    return true;
   }
 
   // Other events wait, so none can change the room while the limiters answer.

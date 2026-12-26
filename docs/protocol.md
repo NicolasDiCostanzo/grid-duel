@@ -73,6 +73,8 @@ Readers are strict: a message with an unknown key is refused. A browser accepts 
 
 A `join` with an unknown code counts. A player returning to their own seat is not counted. Over a limit, the server answers `error rate-limited` and closes the socket. A window starts at the first counted request and lasts 60 seconds.
 
+Once seated, a connection may send 20 messages per 10 seconds. A message over the limit gets `error rate-limited` and is ignored, and the connection stays open.
+
 The server counts each identifier and each address (IP) in a counter that is deleted when its window ends. The address is otherwise held only until the connection is seated.
 
 ## Room code
