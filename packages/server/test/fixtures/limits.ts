@@ -13,6 +13,11 @@ export const SHORT_WINDOW = {
   MESSAGE_WINDOW_MS: '2000',
 };
 export const LOST_ALARMS = { ...SHORT_WINDOW, LOST_ALARMS: 'true' };
+export const FAILING_DELETIONS = {
+  ...REAL_LIMITS,
+  RATE_WINDOW_MS: '300',
+  FAILED_DELETIONS: '2',
+};
 export const RATE_LIMITED_CLOSE = 4029;
 export const UNSEATED_CAP = 8;
 export const JOIN_IDENTIFIER_LIMIT = 20;

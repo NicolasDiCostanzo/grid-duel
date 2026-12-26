@@ -6,6 +6,7 @@ import {
   CONNECT_LIMIT,
   CREATE_ADDRESS_LIMIT,
   CREATE_IDENTIFIER_LIMIT,
+  FAILING_DELETIONS,
   JOIN_ADDRESS_LIMIT,
   JOIN_IDENTIFIER_LIMIT,
   MESSAGE_LIMIT,
@@ -96,6 +97,10 @@ async function silent(
   }
 }
 
+const BROKEN_WORKER = joinPath(
+  import.meta.dirname,
+  '../test/fixtures/broken-limiter-worker.ts',
+);
 const create = { type: 'create' } as const;
 const rateLimited = { type: 'error', code: 'rate-limited' };
 
@@ -314,30 +319,32 @@ describe('rate limits', () => {
 });
 
 describe('unavailable limiter', () => {
-  const STRANGER = token(42);
+  const BROKEN = token(42);
+  const SILENT = token(43);
   let server: Server;
   beforeAll(async () => {
     server = await startServer(
       {
         ...REAL_LIMITS,
         BROKEN_LIMITERS: [
-          `join:identifier:${STRANGER}`,
+          `join:identifier:${BROKEN}`,
           `join:address:${address(50, 2)}`,
         ].join(','),
+        SILENT_LIMITERS: `join:identifier:${SILENT}`,
       },
-      joinPath(
-        import.meta.dirname,
-        '../test/fixtures/broken-limiter-worker.ts',
-      ),
+      BROKEN_WORKER,
     );
   });
   afterAll(() => server.close());
 
-  it('refuses the new player and keeps the seated ones', async () => {
-    const { host, join, guest } = await room(server, 40);
+  it.each([
+    ['fails', BROKEN, 40],
+    ['does not answer', SILENT, 44],
+  ])('refuses the new player when it %s', async (_name, stranger, group) => {
+    const { host, join, guest } = await room(server, group);
     const seated = await guest();
 
-    const { answer } = await attempt(server, join, STRANGER, address(40, 3));
+    const { answer } = await attempt(server, join, stranger, address(group, 3));
     await quiet();
 
     expect(answer).toEqual(rateLimited);
@@ -356,16 +363,13 @@ describe('unavailable limiter', () => {
   });
 });
 
-describe('lost limiter alarm', () => {
+describe.each([
+  ['', SHORT_WINDOW, undefined],
+  [' when its alarm is lost', LOST_ALARMS, BROKEN_WORKER],
+])('rate limit window%s', (_name, bindings, entry) => {
   let server: Server;
   beforeAll(async () => {
-    server = await startServer(
-      LOST_ALARMS,
-      joinPath(
-        import.meta.dirname,
-        '../test/fixtures/broken-limiter-worker.ts',
-      ),
-    );
+    server = await startServer(bindings, entry);
   });
   afterAll(() => server.close());
 
@@ -374,6 +378,7 @@ describe('lost limiter alarm', () => {
     for (let n = 0; n < CREATE_IDENTIFIER_LIMIT; n++) {
       await next();
     }
+    expect((await next()).answer).toEqual(rateLimited);
 
     await pause(AFTER_SHORT_WINDOW_MS);
 
@@ -381,24 +386,12 @@ describe('lost limiter alarm', () => {
   }, 10_000);
 });
 
-describe('rate limit window', () => {
+describe('message window', () => {
   let server: Server;
   beforeAll(async () => {
     server = await startServer(SHORT_WINDOW);
   });
   afterAll(() => server.close());
-
-  it('accepts again once the window has passed', async () => {
-    const next = () => attempt(server, create, token(1), address(0, 1));
-    for (let n = 0; n < 5; n++) {
-      await next();
-    }
-    expect((await next()).answer).toEqual(rateLimited);
-
-    await pause(AFTER_SHORT_WINDOW_MS);
-
-    expect((await next()).answer.type).toBe('room');
-  }, 10_000);
 
   it('accepts messages again once the window has passed', async () => {
     const { mover, move } = await exhaustedMover(server);
@@ -407,5 +400,23 @@ describe('rate limit window', () => {
     mover.send(move);
 
     await mover.waitFor(isState, mover.log.length);
+  }, 10_000);
+});
+
+describe('failing counter deletion', () => {
+  let server: Server;
+  beforeAll(async () => {
+    server = await startServer(FAILING_DELETIONS, BROKEN_WORKER);
+  });
+  afterAll(() => server.close());
+
+  it('deletes the counter in the end', async () => {
+    const name = `create:identifier:${token(2)}`;
+    await attempt(server, create, token(2), address(0, 2));
+    expect(await server.limiterCounter(name)).toBeDefined();
+
+    await pause(1500);
+
+    expect(await server.limiterCounter(name)).toBeUndefined();
   }, 10_000);
 });

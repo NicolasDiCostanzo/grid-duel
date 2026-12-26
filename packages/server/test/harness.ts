@@ -27,6 +27,7 @@ export type Client = {
 export type Server = {
   connect: (path: string, address?: string) => Promise<Client>;
   request: (path: string) => Promise<number>;
+  limiterCounter: (name: string) => Promise<unknown>;
   close: () => Promise<void>;
 };
 
@@ -127,6 +128,13 @@ export async function startServer(
     async request(path) {
       const response = await miniflare.dispatchFetch(`http://localhost${path}`);
       return response.status;
+    },
+    async limiterCounter(name) {
+      const limiters = await miniflare.getDurableObjectNamespace('LIMITER');
+      const limiter = limiters.get(limiters.idFromName(name));
+      return (
+        limiter as unknown as { stored: () => Promise<unknown> }
+      ).stored();
     },
     async close() {
       await miniflare.dispose();
