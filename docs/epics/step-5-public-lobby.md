@@ -87,7 +87,7 @@ Depends on: 5.2. Present a plan for this epic and wait for validation before cod
 Players can choose not to meet an opponent again.
 
 ### Behaviours (target for tests)
-- Block: a player can block an opponent identifier so they are never matched with it again,. Stored against the blocker's identifier only.
+- Block: a player can block an opponent identifier so they are never matched with it again. Stored against the blocker's identifier only.
 - Blocks are the first durable data tied to an identifier. This epic defines their retention, deletes them when the identifier is reset (adding the server call to the reset button), and updates the privacy notice.
 - The privacy notice is updated for what is stored; the user approves it.
 - No free-text chat is added.

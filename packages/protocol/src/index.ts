@@ -32,6 +32,7 @@ export const errorCodes = [
 ] as const;
 
 export const REPLACED_CLOSE_CODE = 4001;
+export const RATE_LIMITED_CLOSE_CODE = 4029;
 
 const clientMessage = v.variant('type', [
   v.strictObject({ type: v.literal('hello'), token }),

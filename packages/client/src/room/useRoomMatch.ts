@@ -1,6 +1,7 @@
 import type { BoardSize, GameView, Move } from '@game/engine';
 import {
   parseServerMessage,
+  RATE_LIMITED_CLOSE_CODE,
   REPLACED_CLOSE_CODE,
   type ErrorCode,
   type ServerMessage,
@@ -198,10 +199,12 @@ export function useRoomMatch(options: RoomMatchOptions) {
       if (!current() || result.value !== null) return;
       if (event.code === REPLACED_CLOSE_CODE) {
         fail({ code: 'replaced' });
-      } else if (code.value === null) {
-        fail({ code: opened ? 'connection-lost' : 'unreachable' });
-      } else {
+      } else if (code.value !== null) {
         lose();
+      } else if (event.code === RATE_LIMITED_CLOSE_CODE) {
+        fail({ code: 'rate-limited' });
+      } else {
+        fail({ code: opened ? 'connection-lost' : 'unreachable' });
       }
     });
   }

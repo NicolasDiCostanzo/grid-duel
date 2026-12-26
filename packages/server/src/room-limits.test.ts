@@ -7,11 +7,15 @@ import {
   CREATE_ADDRESS_LIMIT,
   CREATE_IDENTIFIER_LIMIT,
   JOIN_ADDRESS_LIMIT,
+  JOIN_IDENTIFIER_LIMIT,
   MESSAGE_LIMIT,
   REAL_LIMITS,
   RETURN_LIMIT,
   RETURNS,
   SHORT_WINDOW,
+  LOST_ALARMS,
+  RATE_LIMITED_CLOSE,
+  UNSEATED_CAP,
   UNKNOWN_CODE,
   address,
   limits,
@@ -209,12 +213,59 @@ describe('rate limits', () => {
     expect((await guest()).answer.type).toBe('room');
   }, 20_000);
 
-  it('refuses the upgrade of an address that opens too many', async () => {
+  it('closes the connection of an address that opens too many', async () => {
     const from = address(33, 0);
     await silent(server, `/ws/${UNKNOWN_CODE}`, from, CONNECT_LIMIT);
 
-    await expect(server.connect('/ws/new', from)).rejects.toThrow('429');
+    const refused = await server.connect('/ws/new', from);
+    await refused.closed;
+
+    expect(refused.closeCode()).toBe(RATE_LIMITED_CLOSE);
   }, 20_000);
+
+  it('does not count what a refused connection keeps sending', async () => {
+    const join = { type: 'join', code: UNKNOWN_CODE };
+    const flood = await server.connect(`/ws/${UNKNOWN_CODE}`, address(36, 0));
+    flood.send({ type: 'hello', token: token(36) });
+    for (let n = 0; n < JOIN_IDENTIFIER_LIMIT; n++) {
+      flood.send(join);
+    }
+    await flood.closed;
+    await quiet();
+
+    const { answer } = await attempt(
+      server,
+      { type: 'join', code: UNKNOWN_CODE },
+      token(36),
+      address(36, 1),
+    );
+
+    expect(answer).toEqual({ type: 'error', code: 'unknown-room' });
+  });
+
+  it('closes the oldest silent connection of a full room', async () => {
+    const path = '/ws/ZZZ333';
+    const oldest = await server.connect(path, address(37, 0));
+    const second = await server.connect(path, address(37, 0));
+    oldest.send({ type: 'hello', token: token(37) });
+    second.send({ type: 'hello', token: token(137) });
+    await silent(server, path, address(37, 0), UNSEATED_CAP - 1);
+    await oldest.closed;
+
+    expect(oldest.closeCode()).toBe(RATE_LIMITED_CLOSE);
+    expect(second.isClosed()).toBe(false);
+  });
+
+  it('never closes a seated player to make room', async () => {
+    const { host, join, guest } = await room(server, 38);
+    const seated = await guest();
+
+    await silent(server, `/ws/${join.code}`, address(38, 3), UNSEATED_CAP + 1);
+    await quiet();
+
+    expect(host.isClosed()).toBe(false);
+    expect(seated.client.isClosed()).toBe(false);
+  });
 
   it('counts two IPv6 addresses of one /64 together', async () => {
     await silent(server, '/ws/new', '2001:db8:1:1::1', CREATE_ADDRESS_LIMIT);
@@ -303,6 +354,31 @@ describe('unavailable limiter', () => {
 
     expect(answer.type).toBe('room');
   });
+});
+
+describe('lost limiter alarm', () => {
+  let server: Server;
+  beforeAll(async () => {
+    server = await startServer(
+      LOST_ALARMS,
+      joinPath(
+        import.meta.dirname,
+        '../test/fixtures/broken-limiter-worker.ts',
+      ),
+    );
+  });
+  afterAll(() => server.close());
+
+  it('accepts again once the window has passed', async () => {
+    const next = () => attempt(server, create, token(1), address(0, 1));
+    for (let n = 0; n < CREATE_IDENTIFIER_LIMIT; n++) {
+      await next();
+    }
+
+    await pause(AFTER_SHORT_WINDOW_MS);
+
+    expect((await next()).answer.type).toBe('room');
+  }, 10_000);
 });
 
 describe('rate limit window', () => {

@@ -1,6 +1,7 @@
 import { ENGINE_VERSION } from '@game/engine';
 import {
   parseClientMessage,
+  RATE_LIMITED_CLOSE_CODE,
   REPLACED_CLOSE_CODE,
   type ClientMessage,
   type ErrorCode,
@@ -50,6 +51,8 @@ type Attachment = {
   seated: boolean;
   replaced: boolean;
   left: boolean;
+  refused: boolean;
+  order: number;
   addressAllowed: boolean;
   messages: MessageWindow | null;
 };
@@ -59,6 +62,7 @@ const CONFLICT = 409;
 const UPGRADED = 101;
 const DEFAULT_WAITING_TTL_MS = 15 * 60 * 1000;
 const DEFAULT_FINISHED_TTL_MS = 10 * 60 * 1000;
+const MAX_UNSEATED_SOCKETS = 8;
 
 const windowKey = (room: RoomState, token: string) =>
   `messages:${room.tokens.indexOf(token)}`;
@@ -81,6 +85,7 @@ export class Room extends DurableObject<Env> {
     if (mode === 'create' && (await this.load()) !== null) {
       return new Response('Code taken', { status: CONFLICT });
     }
+    const order = this.makeRoomForSocket();
     const { 0: client, 1: server } = new WebSocketPair();
     this.ctx.acceptWebSocket(server);
     this.attach(server, {
@@ -90,6 +95,8 @@ export class Room extends DurableObject<Env> {
       seated: false,
       replaced: false,
       left: false,
+      refused: false,
+      order,
       addressAllowed: addressAllowed === 'true',
       messages: null,
     });
@@ -105,7 +112,7 @@ export class Room extends DurableObject<Env> {
         ? parseClientMessage(data)
         : parseClientMessage('');
     const attachment = this.attachment(socket);
-    if (attachment.replaced || attachment.left) {
+    if (attachment.replaced || attachment.left || attachment.refused) {
       return;
     }
     // `leave` is not counted: the client closes right after sending it.
@@ -284,7 +291,6 @@ export class Room extends DurableObject<Env> {
     return true;
   }
 
-  // The seat's window: on the socket still open, else saved when it closed.
   private async seatMessages(
     room: RoomState,
     token: string,
@@ -415,6 +421,20 @@ export class Room extends DurableObject<Env> {
     return { ...room, connected: [online(0), online(1)] };
   }
 
+  private makeRoomForSocket(): number {
+    const unseated = this.ctx
+      .getWebSockets()
+      .map((socket) => ({ socket, attachment: this.attachment(socket) }))
+      .filter(({ attachment }) => !attachment.seated && !attachment.refused)
+      .sort((a, b) => a.attachment.order - b.attachment.order);
+    const surplus = Math.max(0, unseated.length + 1 - MAX_UNSEATED_SOCKETS);
+    for (const { socket, attachment } of unseated.slice(0, surplus)) {
+      this.attach(socket, { ...attachment, refused: true });
+      socket.close(RATE_LIMITED_CLOSE_CODE, 'Too many connections');
+    }
+    return (unseated.at(-1)?.attachment.order ?? 0) + 1;
+  }
+
   private attachment(socket: WebSocket): Attachment {
     return socket.deserializeAttachment() as Attachment;
   }
@@ -447,7 +467,7 @@ export class Room extends DurableObject<Env> {
     attachment: Attachment,
     code: ErrorCode,
   ): void {
-    this.attach(socket, attachment);
+    this.attach(socket, { ...attachment, refused: true });
     this.send(socket, { type: 'error', code });
     socket.close(1000, code);
   }

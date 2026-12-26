@@ -141,7 +141,7 @@ Basic abuse protection.
 
 ### Behaviours (target for tests)
 - Room creation: 5 per minute per identifier and 20 per address. Join attempts, unknown codes included: 20 per minute per identifier and 60 per address. A player returning to their own seat is never refused by these limits.
-- Connections: 120 per minute per address. IPv6 addresses are counted by /64.
+- Connections: 120 per minute per address. IPv6 addresses are counted by /64. A room keeps at most 8 connections without a seat.
 - Messages: 20 per 10 seconds per seat, `leave` excepted. Returns to a seat: 30 per 10 seconds.
 - A refused request gets the `rate-limited` error and leaves the game unchanged. The limits are listed in the protocol document.
 - The server counts, never the client. An address is stored for at most 60 seconds.

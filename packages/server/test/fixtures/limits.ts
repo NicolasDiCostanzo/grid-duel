@@ -12,6 +12,10 @@ export const SHORT_WINDOW = {
   RATE_WINDOW_MS: '2000',
   MESSAGE_WINDOW_MS: '2000',
 };
+export const LOST_ALARMS = { ...SHORT_WINDOW, LOST_ALARMS: 'true' };
+export const RATE_LIMITED_CLOSE = 4029;
+export const UNSEATED_CAP = 8;
+export const JOIN_IDENTIFIER_LIMIT = 20;
 export const MESSAGE_LIMIT = 20;
 export const AFTER_SHORT_WINDOW_MS = 2200;
 export const RETURNS = 25;

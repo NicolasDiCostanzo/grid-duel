@@ -1,3 +1,4 @@
+import { RATE_LIMITED_CLOSE_CODE } from '@game/protocol';
 import { clientAddress } from './client-address';
 import { LIMITS, Limiter, underLimit } from './limiter';
 import { Room, type Env } from './room';
@@ -11,7 +12,7 @@ const NOT_FOUND = 404;
 const UPGRADE_REQUIRED = 426;
 const UNAVAILABLE = 503;
 const CONFLICT = 409;
-const TOO_MANY_REQUESTS = 429;
+const UPGRADED = 101;
 
 const randomBytes = (length: number) =>
   crypto.getRandomValues(new Uint8Array(length));
@@ -27,6 +28,14 @@ const forward = (
   headers.set('x-room-mode', mode);
   headers.set('x-address-allowed', String(addressAllowed));
   return new Request(request.url, { headers });
+};
+
+// An HTTP refusal would be unreadable to a browser; a close code is not.
+const refuseConnection = (): Response => {
+  const { 0: client, 1: server } = new WebSocketPair();
+  server.accept();
+  server.close(RATE_LIMITED_CLOSE_CODE, 'Too many connections');
+  return new Response(null, { status: UPGRADED, webSocket: client });
 };
 
 export default {
@@ -50,9 +59,7 @@ export default {
       true,
     );
     if (!open) {
-      return new Response('Too many connections', {
-        status: TOO_MANY_REQUESTS,
-      });
+      return refuseConnection();
     }
     const mode = path === 'NEW' ? 'create' : 'join';
     const addressAllowed = await underLimit(

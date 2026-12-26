@@ -11,18 +11,28 @@ export const MESSAGE_LIMIT = 20;
 export const RETURN_LIMIT = 30;
 export const DEFAULT_MESSAGE_WINDOW_MS = 10 * 1000;
 
-const COUNT_KEY = 'count';
+const COUNTER_KEY = 'counter';
+
+type Counter = { count: number; resetAt: number };
 
 export class Limiter extends DurableObject {
   async hit(limit: number, windowMs: number): Promise<boolean> {
-    const count = (await this.ctx.storage.get<number>(COUNT_KEY)) ?? 0;
-    if (count >= limit) {
+    const now = Date.now();
+    const stored = await this.ctx.storage.get<Counter>(COUNTER_KEY);
+    const counter =
+      stored !== undefined && now < stored.resetAt
+        ? stored
+        : { count: 0, resetAt: now + windowMs };
+    if (counter.count >= limit) {
       return false;
     }
-    if (count === 0) {
-      await this.ctx.storage.setAlarm(Date.now() + windowMs);
+    if (counter.count === 0) {
+      await this.ctx.storage.setAlarm(counter.resetAt);
     }
-    await this.ctx.storage.put(COUNT_KEY, count + 1);
+    await this.ctx.storage.put(COUNTER_KEY, {
+      ...counter,
+      count: counter.count + 1,
+    });
     return true;
   }
 

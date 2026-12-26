@@ -72,9 +72,11 @@ Readers are strict: a message with an unknown key is refused. A browser accepts 
 | `create`   | 5 per minute   | 20 per minute  |
 | `join`     | 20 per minute  | 60 per minute  |
 
-The address limits are counted when the connection opens: a connection to `/ws/new` counts as a `create` and a connection to `/ws/<code>` as a `join`, whatever it sends afterwards. IPv6 addresses are counted by their /64 prefix. A `join` with an unknown code counts. A player returning to their own seat adds to the address counter and is never refused by the `create` or `join` limits. Over one of these two limits, the server answers `error rate-limited` and closes the socket. Over the connection limit, the upgrade is refused with HTTP 429, returning players included. A window starts at the first counted request and lasts 60 seconds.
+The address limits are counted when the connection opens: a connection to `/ws/new` counts as a `create` and a connection to `/ws/<code>` as a `join`, whatever it sends afterwards. IPv6 addresses are counted by their /64 prefix. A `join` with an unknown code counts. A player returning to their own seat adds to the address counter and is never refused by the `create` or `join` limits. Over one of these two limits, the server answers `error rate-limited` and closes the socket. Over the connection limit, the server accepts the socket and closes it at once with code 4029, returning players included: a new client shows the `rate-limited` message, and a reconnecting one keeps retrying. A window starts at the first counted request and lasts 60 seconds.
 
 Once seated, a seat may send 20 messages per 10 seconds, counted across reconnections. A message over the limit gets `error rate-limited` and is ignored, and the connection stays open. `leave` is not counted, and the server ignores anything sent after it on the same connection. A seat may also return 30 times per 10 seconds; over that, the server answers `error rate-limited` and closes the socket. A client that gets `rate-limited` while reconnecting stops retrying.
+
+A room keeps at most 8 connections that have no seat yet. A new one over that closes the oldest with code 4029.
 
 If a counter cannot be reached, new `create` and `join` requests are refused with `rate-limited`, while returning players and the connection limit let the request through.
 
