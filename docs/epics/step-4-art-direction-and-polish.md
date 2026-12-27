@@ -1,6 +1,6 @@
 # Roadmap step 4: art direction and polish (5 epics)
 
-How to use: copy one epic section (from its `##` heading to the next `---`) into a new Claude session. Do the epics in order, except that 4.5 can run in parallel. Roadmap definition of done: `docs/reference/PLAN.md` section 11, step 4. Requires step 3 to be complete.
+How to use: copy one epic section (from its `##` heading to the next `---`) into a new Claude session. Do the epics in order, except that 4.5 comes after epic 2.8. Roadmap definition of done: `docs/reference/PLAN.md` section 11, step 4. Requires step 3 to be complete.
 
 ---
 
@@ -108,7 +108,7 @@ Push notifications, background sync.
 
 Project: grid-duel, a free two-player web board game inspired by Flockade. Roadmap step 4, epic 4.5 of 5.
 Read first: CLAUDE.md, docs/reference/PLAN.md (sections 2, 4, 8, 10, 12), RULES.md.
-Depends on: roadmap step 2 (server). Present a plan for this epic and wait for validation before coding. Choosing a tool that costs money, or changing the privacy notice, needs the user's agreement first.
+Depends on: roadmap step 2, including 2.8 (production server). Present a plan for this epic and wait for validation before coding. Choosing a tool that costs money, or changing the privacy notice, needs the user's agreement first.
 
 ### Goal
 The operator can see usage, errors and outages, with no cookies and no personal data.

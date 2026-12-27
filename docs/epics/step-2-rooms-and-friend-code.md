@@ -1,6 +1,6 @@
 # Roadmap step 2: rooms and friend code (8 epics)
 
-How to use: copy one epic section (from its `##` heading to the next `---`) into a new Claude session. Do the epics in order. Roadmap definition of done: `docs/reference/PLAN.md` section 11, step 2. Requires steps 1 and 1b to be complete. Platform details (Cloudflare Workers, Durable Objects, D1 or KV) must be verified in the official documentation before use; ask before changing the stack or buying anything.
+How to use: copy one epic section (from its `##` heading to the next `---`) into a new Claude session. Do the epics in order, except 2.8, which comes after epic 4.4 (PLAN section 11). Roadmap definition of done: `docs/reference/PLAN.md` section 11, step 2. Requires steps 1 and 1b to be complete. Platform details (Cloudflare Workers, Durable Objects, D1 or KV) must be verified in the official documentation before use; ask before changing the stack or buying anything.
 
 ---
 
@@ -181,7 +181,7 @@ Analytics (step 4), per-player data and accounts (steps 5 and 7).
 
 Project: grid-duel, a free two-player web board game inspired by Flockade. Roadmap step 2, epic 2.8 of 8.
 Read first: CLAUDE.md, docs/reference/PLAN.md (sections 2, 10, 12).
-Depends on: 2.1 to 2.7. Present a plan for this epic and wait for validation before acting. Every item here is in PLAN section 10: the user's agreement is needed first.
+Depends on: 2.1 to 2.7 and 4.4 (friends must not see placeholder visuals). Present a plan for this epic and wait for validation before acting. Every item here is in PLAN section 10: the user's agreement is needed first.
 
 ### Goal
 The legal pages exist and friends can be invited.
