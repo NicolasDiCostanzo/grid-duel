@@ -6,7 +6,7 @@
   "license": "AGPL-3.0-only",
   "main": "src/worker.ts",
   "scripts": {
-    "dev": "wrangler dev",
+    "dev": "wrangler d1 migrations apply GAMES --local && wrangler dev",
     "typecheck": "tsc -p tsconfig.json"
   },
   "devDependencies": {

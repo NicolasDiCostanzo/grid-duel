@@ -7,6 +7,8 @@ import {
   type ErrorCode,
 } from '@game/protocol';
 import { DurableObject } from 'cloudflare:workers';
+import { gameRecord } from './game-record';
+import { storeGame } from './game-store';
 import {
   DEFAULT_MESSAGE_WINDOW_MS,
   LIMITS,
@@ -34,6 +36,7 @@ import { setting } from './settings';
 
 export type Env = LimiterEnv & {
   ROOM: DurableObjectNamespace<Room>;
+  GAMES: D1Database;
   MESSAGE_WINDOW_MS?: string;
   WAITING_TTL_MS?: string;
   FINISHED_TTL_MS?: string;
@@ -182,11 +185,13 @@ export class Room extends DurableObject<Env> {
       room !== null &&
       (room.status === 'waiting' || room.status === 'ended')
     ) {
+      if (room.status === 'ended') {
+        await this.store(room);
+      }
       await this.wipe();
     } else if (room !== null && room.status === 'playing') {
       const result = expire(room, this.clock());
-      await this.commit(result.room, room.status);
-      this.dispatch(result.room, result.outputs);
+      await this.publish(result.room, room.status, result.outputs);
     }
   }
 
@@ -219,8 +224,7 @@ export class Room extends DurableObject<Env> {
       engineVersion: ENGINE_VERSION,
     });
     this.attach(socket, { ...attachment, seated: true });
-    await this.commit(room, null);
-    this.dispatch(room, outputs, socket);
+    await this.publish(room, null, outputs, socket);
   }
 
   private async join(
@@ -259,8 +263,12 @@ export class Room extends DurableObject<Env> {
     }
     this.replaceSocketsOf(token, socket);
     this.attach(socket, { ...attachment, seated: true, messages });
-    await this.commit(result.room, room.status);
-    this.dispatch(result.room, [...settled.outputs, ...result.outputs], socket);
+    await this.publish(
+      result.room,
+      room.status,
+      [...settled.outputs, ...result.outputs],
+      socket,
+    );
   }
 
   private messageWindow(previous: MessageWindow | null): MessageWindow {
@@ -337,8 +345,12 @@ export class Room extends DurableObject<Env> {
     const clock = this.clock();
     const settled = expire(room, clock);
     const result = step(settled.room, token, input, clock);
-    await this.commit(result.room, room.status);
-    this.dispatch(result.room, [...settled.outputs, ...result.outputs], socket);
+    await this.publish(
+      result.room,
+      room.status,
+      [...settled.outputs, ...result.outputs],
+      socket,
+    );
   }
 
   private async disconnected(socket: WebSocket): Promise<void> {
@@ -366,8 +378,30 @@ export class Room extends DurableObject<Env> {
       { type: 'disconnect' },
       this.clock(),
     );
-    await this.commit(result.room, room.status);
-    this.dispatch(result.room, result.outputs, socket);
+    await this.publish(result.room, room.status, result.outputs, socket);
+  }
+
+  private async publish(
+    room: RoomState,
+    previous: RoomState['status'] | null,
+    outputs: Output[],
+    sender?: WebSocket,
+  ): Promise<void> {
+    await this.commit(room, previous);
+    this.dispatch(room, outputs, sender);
+    if (room.status === 'ended' && previous !== 'ended') {
+      await this.store(room);
+    }
+  }
+
+  // A lost record is better than a room, and its tokens, kept past its time.
+  private async store(room: RoomState): Promise<void> {
+    const game = gameRecord(room, Date.now());
+    try {
+      await storeGame(this.env.GAMES, game);
+    } catch (error) {
+      console.error('The game record could not be stored', error);
+    }
   }
 
   private async commit(
