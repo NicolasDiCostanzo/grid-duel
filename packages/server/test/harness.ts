@@ -1,6 +1,7 @@
 import { glob, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { Readable } from 'node:stream';
 import { parseServerMessage, type ServerMessage } from '@game/protocol';
 import { build } from 'esbuild';
 import { Miniflare } from 'miniflare';
@@ -29,6 +30,8 @@ export type Server = {
   connect: (path: string, address?: string) => Promise<Client>;
   request: (path: string) => Promise<number>;
   limiterCounter: (name: string) => Promise<unknown>;
+  logged: (text: string) => Promise<void>;
+  ageEngineVersion: (code: string) => Promise<void>;
   migrate: () => Promise<void>;
   games: () => Promise<unknown[]>;
   close: () => Promise<void>;
@@ -72,7 +75,16 @@ export async function startServer(
     external: ['cloudflare:workers'],
     logLevel: 'silent',
   });
+  let output = '';
   const miniflare = new Miniflare({
+    handleRuntimeStdio: (stdout: Readable, stderr: Readable) => {
+      for (const stream of [stdout, stderr]) {
+        stream.on('data', (chunk: Buffer) => {
+          output += chunk;
+          process.stderr.write(chunk);
+        });
+      }
+    },
     modules: true,
     modulesRoot: dir,
     scriptPath: bundle,
@@ -139,6 +151,16 @@ export async function startServer(
       return (
         limiter as unknown as { stored: () => Promise<unknown> }
       ).stored();
+    },
+    async logged(text) {
+      await until(() => output.includes(text));
+    },
+    async ageEngineVersion(code) {
+      const rooms = await miniflare.getDurableObjectNamespace('ROOM');
+      const room = rooms.get(rooms.idFromName(code));
+      await (
+        room as unknown as { ageEngineVersion: () => Promise<void> }
+      ).ageEngineVersion();
     },
     async migrate() {
       const db = await miniflare.getD1Database('GAMES');

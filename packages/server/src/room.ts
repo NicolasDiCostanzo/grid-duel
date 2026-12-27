@@ -186,7 +186,7 @@ export class Room extends DurableObject<Env> {
       (room.status === 'waiting' || room.status === 'ended')
     ) {
       if (room.status === 'ended') {
-        await this.store(room);
+        await this.store(snapshot(room));
       }
       await this.wipe();
     } else if (room !== null && room.status === 'playing') {
@@ -390,15 +390,14 @@ export class Room extends DurableObject<Env> {
     await this.commit(room, previous);
     this.dispatch(room, outputs, sender);
     if (room.status === 'ended' && previous !== 'ended') {
-      await this.store(room);
+      await this.store(snapshot(room));
     }
   }
 
   // A lost record is better than a room, and its tokens, kept past its time.
-  private async store(room: RoomState): Promise<void> {
-    const game = gameRecord(room, Date.now());
+  private async store(room: StoredRoom): Promise<void> {
     try {
-      await storeGame(this.env.GAMES, game);
+      await storeGame(this.env.GAMES, gameRecord(room));
     } catch (error) {
       console.error('The game record could not be stored', error);
     }
@@ -446,6 +445,9 @@ export class Room extends DurableObject<Env> {
     const room = restoreRoom(stored, ENGINE_VERSION);
     if (room.status === 'closed') {
       await this.ctx.storage.deleteAll();
+      if (stored.status === 'ended') {
+        await this.store(stored);
+      }
       return null;
     }
     const online = (seat: 0 | 1) => {

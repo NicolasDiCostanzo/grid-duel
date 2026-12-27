@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import { ENGINE_VERSION } from '@game/engine';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -19,6 +20,11 @@ import { toStoredGame } from '../test/stored-games';
 import { verifyRecord } from './game-record';
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+const FAILED_WRITE = 'The game record could not be stored';
+const STALE_ENGINE_WORKER = join(
+  import.meta.dirname,
+  '../test/fixtures/stale-engine-worker.ts',
+);
 
 async function finishMatch(server: Server) {
   const match = await startMatch(server);
@@ -109,7 +115,7 @@ describe('game storage', () => {
 
   it('writes the row at cleanup when the write at match end failed', async () => {
     const { host: first } = await finishMatch(server);
-    await quiet();
+    await server.logged(FAILED_WRITE);
     await server.migrate();
     expect(await server.games()).toEqual([]);
 
@@ -122,5 +128,27 @@ describe('game storage', () => {
     await first.closed;
 
     await expectRoomGone(server, code);
+  });
+});
+
+describe('game storage after an engine version change', () => {
+  let server: Server;
+
+  beforeEach(async () => {
+    server = await startServer({}, STALE_ENGINE_WORKER);
+  }, 30_000);
+
+  afterEach(async () => {
+    await server.close();
+  });
+
+  it('writes the row before discarding a room whose first write failed', async () => {
+    const { code } = await finishMatch(server);
+    await server.logged(FAILED_WRITE);
+    await server.migrate();
+    await server.ageEngineVersion(code);
+
+    await expectRoomGone(server, code);
+    expect(await server.games()).toHaveLength(1);
   });
 });

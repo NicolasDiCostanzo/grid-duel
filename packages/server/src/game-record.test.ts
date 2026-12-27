@@ -5,42 +5,43 @@ import {
   OTHER_ENGINE_VERSION,
 } from '../test/fixtures/game-record';
 import { CLOCK, ENGINE_VERSION, SEED, TOKENS } from '../test/fixtures/room';
-import {
-  gameOf,
-  playToEnd,
-  started,
-  startedWithClock,
-} from '../test/room-helpers';
+import { gameOf, playToEnd, startedWithClock } from '../test/room-helpers';
 import { gameRecord, verifyRecord, type StoredGame } from './game-record';
 import { expire, step, type Room } from './room-logic';
+import { snapshot } from './room-storage';
 
-const finished = (): Room => playToEnd(started()).room;
+const END_CLOCK = { ...CLOCK, now: ENDED_AT };
+
+const startedAtEnd = (): Room => startedWithClock(END_CLOCK);
+
+const finished = (): Room => playToEnd(startedAtEnd(), END_CLOCK).room;
 
 const forfeited = (): Room =>
-  step(started(), TOKENS[1], { type: 'leave' }).room;
+  step(startedAtEnd(), TOKENS[1], { type: 'leave' }, END_CLOCK).room;
 
 const timeOut = (room: Room): Room =>
-  expire(room, { ...CLOCK, now: (room.moveDeadline ?? CLOCK.now) + 1 }).room;
+  expire(room, { ...END_CLOCK, now: (room.moveDeadline ?? ENDED_AT) + 1 }).room;
 
 const disconnected = (): Room => {
   const room = step(
-    startedWithClock(),
+    startedAtEnd(),
     TOKENS[1],
     { type: 'disconnect' },
-    CLOCK,
+    END_CLOCK,
   ).room;
-  return expire(room, { ...CLOCK, now: CLOCK.now + CLOCK.disconnectMs }).room;
+  return expire(room, { ...END_CLOCK, now: ENDED_AT + CLOCK.disconnectMs })
+    .room;
 };
 
 const timedOut = (): Room => {
-  let room = startedWithClock();
+  let room = startedAtEnd();
   while (room.status === 'playing') {
     room = timeOut(room);
   }
   return room;
 };
 
-const recordOf = (room: Room): StoredGame => gameRecord(room, ENDED_AT);
+const recordOf = (room: Room): StoredGame => gameRecord(snapshot(room));
 
 describe('gameRecord', () => {
   it('describes a match played to the end, with no token or room code', () => {
@@ -68,11 +69,12 @@ describe('gameRecord', () => {
       winner: room.outcome?.winner,
       reason: 'forfeit',
       forfeitCause,
+      endedOn: ENDED_ON,
     });
   });
 
   it('lists the moves played on timeout', () => {
-    const room = playToEnd(timeOut(timeOut(startedWithClock())), CLOCK).room;
+    const room = playToEnd(timeOut(timeOut(startedAtEnd())), END_CLOCK).room;
     expect(recordOf(room).autoMoves).toEqual([0, 1]);
   });
 });

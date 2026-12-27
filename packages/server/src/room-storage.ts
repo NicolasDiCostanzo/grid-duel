@@ -20,6 +20,7 @@ const STORED_DEFAULTS = {
   disconnectDeadlines: [null, null],
   gate: null,
   forfeitCause: null,
+  endedAt: null,
 } as const;
 
 export function restoreRoom(stored: StoredRoom, runningVersion: string): Room {

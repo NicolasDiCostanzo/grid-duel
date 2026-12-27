@@ -80,6 +80,7 @@ describe('snapshot and restoreRoom', () => {
       'autoMoves',
       'disconnectDeadlines',
       'gate',
+      'endedAt',
     ]) {
       delete stored[field];
     }
@@ -90,6 +91,7 @@ describe('snapshot and restoreRoom', () => {
       autoMoves: [],
       disconnectDeadlines: [null, null],
       gate: null,
+      endedAt: null,
     });
     expect(nextDeadline(restored)).toBeNull();
   });
