@@ -13,19 +13,20 @@ export const snapshot = (room: Room): StoredRoom => {
   return { ...rest, moves, clockMoves: moves.length };
 };
 
-const CLOCK_DEFAULTS = {
+const STORED_DEFAULTS = {
   moveDeadline: null,
   timeouts: [0, 0],
   autoMoves: [],
   disconnectDeadlines: [null, null],
   gate: null,
+  forfeitCause: null,
 } as const;
 
 export function restoreRoom(stored: StoredRoom, runningVersion: string): Room {
   const { moves, clockMoves, ...rest } = stored;
   const stale = clockMoves !== moves.length;
   const base = {
-    ...CLOCK_DEFAULTS,
+    ...STORED_DEFAULTS,
     ...rest,
     ...(stale && { moveDeadline: null, gate: null, timeouts: [0, 0] as const }),
     connected: [false, false] as const,
