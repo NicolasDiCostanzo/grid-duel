@@ -15,12 +15,24 @@ import {
   STRANGER,
   TOKENS,
 } from '../test/fixtures/room';
-import { quiet, startServer, type Client, type Server } from '../test/harness';
+import {
+  pause,
+  quiet,
+  startServer,
+  until,
+  type Client,
+  type Server,
+} from '../test/harness';
 import { toStoredGame } from '../test/stored-games';
 import { verifyRecord } from './game-record';
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 const FAILED_WRITE = 'The game record could not be stored';
+const POLL_MS = 50;
+const SLOW_STORE_WORKER = join(
+  import.meta.dirname,
+  '../test/fixtures/slow-store-worker.ts',
+);
 const STALE_ENGINE_WORKER = join(
   import.meta.dirname,
   '../test/fixtures/stale-engine-worker.ts',
@@ -37,6 +49,13 @@ const expectRoomGone = async (server: Server, code: string) => {
   expect(await late.waitFor(isType('error'))).toMatchObject({
     code: 'unknown-room',
   });
+};
+
+const retriedRows = async (server: Server) => {
+  while ((await server.games()).length === 0) {
+    await pause(POLL_MS);
+  }
+  return server.games();
 };
 
 describe('game storage', () => {
@@ -71,7 +90,9 @@ describe('game storage', () => {
         endedOn: expect.stringMatching(ISO_DAY),
       },
     ]);
-    expect(verifyRecord(toStoredGame(rows[0]), ENGINE_VERSION)).toBe(true);
+    expect(verifyRecord(toStoredGame(rows[0]), ENGINE_VERSION)).toBe(
+      'confirmed',
+    );
     expect(JSON.stringify(rows)).not.toMatch(
       new RegExp([...TOKENS, code].join('|')),
     );
@@ -120,12 +141,41 @@ describe('game storage', () => {
     expect(await server.games()).toEqual([]);
 
     await first.closed;
+    await quiet();
     expect(await server.games()).toHaveLength(1);
   });
 
-  it('deletes the room on time when both writes fail', async () => {
+  it('deletes the room on time when both writes fail, and writes the row later', async () => {
     const { host: first, code } = await finishMatch(server);
     await first.closed;
+    await expectRoomGone(server, code);
+
+    await server.migrate();
+    expect(await retriedRows(server)).toHaveLength(1);
+  });
+
+  it('keeps the code taken while a record waits to be written', async () => {
+    const { host: first, code } = await finishMatch(server);
+    await first.closed;
+
+    expect(await server.claim(code)).toBe(409);
+  });
+});
+
+describe('game storage with a write that does not answer', () => {
+  let server: Server;
+
+  beforeEach(async () => {
+    server = await startServer(SHORT_TTL, SLOW_STORE_WORKER);
+  }, 30_000);
+
+  afterEach(async () => {
+    await server.close();
+  });
+
+  it('closes the sockets and deletes the room on time', async () => {
+    const { host: first, code } = await finishMatch(server);
+    await until(() => first.isClosed());
 
     await expectRoomGone(server, code);
   });
@@ -135,7 +185,7 @@ describe('game storage after an engine version change', () => {
   let server: Server;
 
   beforeEach(async () => {
-    server = await startServer({}, STALE_ENGINE_WORKER);
+    server = await startServer(SHORT_TTL, STALE_ENGINE_WORKER);
   }, 30_000);
 
   afterEach(async () => {
@@ -150,5 +200,15 @@ describe('game storage after an engine version change', () => {
 
     await expectRoomGone(server, code);
     expect(await server.games()).toHaveLength(1);
+  });
+
+  it('keeps the record of a discarded room until it can be written', async () => {
+    const { code } = await finishMatch(server);
+    await server.logged(FAILED_WRITE);
+    await server.ageEngineVersion(code);
+    await expectRoomGone(server, code);
+
+    await server.migrate();
+    expect(await retriedRows(server)).toHaveLength(1);
   });
 });

@@ -34,6 +34,7 @@ export type Server = {
   ageEngineVersion: (code: string) => Promise<void>;
   migrate: () => Promise<void>;
   games: () => Promise<unknown[]>;
+  claim: (code: string) => Promise<number>;
   close: () => Promise<void>;
 };
 
@@ -178,6 +179,20 @@ export async function startServer(
     async games() {
       const db = await miniflare.getD1Database('GAMES');
       return (await db.prepare('SELECT * FROM games').all()).results;
+    },
+    async claim(code) {
+      const rooms = await miniflare.getDurableObjectNamespace('ROOM');
+      const response = await rooms
+        .get(rooms.idFromName(code))
+        .fetch('http://room/', {
+          headers: {
+            ...upgrade.headers,
+            'x-room-code': code,
+            'x-room-mode': 'create',
+            'x-address-allowed': 'true',
+          },
+        });
+      return response.status;
     },
     async close() {
       await miniflare.dispose();

@@ -27,16 +27,21 @@ export function gameRecord(room: StoredRoom): StoredGame {
   };
 }
 
-// A forfeited game stops unfinished, so replay cannot confirm its winner.
+// A forfeited game stops unfinished, so 'moves-only' leaves its winner and cause unverified.
+export type Verdict = 'confirmed' | 'moves-only' | 'rejected';
+
 export function verifyRecord(
   record: StoredGame,
   runningVersion: string,
-): boolean {
+): Verdict {
   if (record.engineVersion !== runningVersion) {
     throw new Error(
       `Cannot replay engine version ${record.engineVersion} with engine version ${runningVersion}`,
     );
   }
   const { winner } = replay(record).state;
-  return winner === (record.reason === 'result' ? record.winner : null);
+  if (record.reason === 'result') {
+    return winner === record.winner ? 'confirmed' : 'rejected';
+  }
+  return winner === null ? 'moves-only' : 'rejected';
 }

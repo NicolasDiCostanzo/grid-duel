@@ -81,10 +81,10 @@ describe('gameRecord', () => {
 
 describe('verifyRecord', () => {
   it.each([
-    ['a match played to the end', finished],
-    ['a forfeit', forfeited],
-  ])('accepts the record of %s', (_name, build) => {
-    expect(verifyRecord(recordOf(build()), ENGINE_VERSION)).toBe(true);
+    ['a match played to the end', 'confirmed', finished],
+    ['a forfeit', 'moves-only', forfeited],
+  ])('gives the verdict on %s: %s', (_name, verdict, build) => {
+    expect(verifyRecord(recordOf(build()), ENGINE_VERSION)).toBe(verdict);
   });
 
   it.each([
@@ -100,7 +100,7 @@ describe('verifyRecord', () => {
       (): StoredGame => ({ ...recordOf(forfeited()), reason: 'result' }),
     ],
   ])('rejects a record with %s', (_name, build) => {
-    expect(verifyRecord(build(), ENGINE_VERSION)).toBe(false);
+    expect(verifyRecord(build(), ENGINE_VERSION)).toBe('rejected');
   });
 
   it('refuses to replay a record of another engine version', () => {
