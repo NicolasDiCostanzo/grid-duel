@@ -32,8 +32,8 @@ export const create = () =>
 
 export const started = (): Room => step(create().room, TOKENS[1], join).room;
 
-export const startedWithClock = (): Room =>
-  step(create().room, TOKENS[1], join, CLOCK).room;
+export const startedWithClock = (clock: Clock = CLOCK): Room =>
+  step(create().room, TOKENS[1], join, clock).room;
 
 export const gameOf = (room: Room): GameState => {
   if (room.game === null) {

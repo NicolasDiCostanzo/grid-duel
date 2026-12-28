@@ -22,6 +22,7 @@ import type {
 } from '@game/protocol';
 
 type Outcome = { winner: PlayerId; reason: 'result' | 'forfeit' };
+export type ForfeitCause = 'left' | 'disconnected' | 'timeouts';
 
 export type Room = {
   code: string;
@@ -33,6 +34,8 @@ export type Room = {
   connected: readonly [boolean, boolean];
   game: GameState | null;
   outcome: Outcome | null;
+  forfeitCause: ForfeitCause | null;
+  endedAt: number | null;
   moveDeadline: number | null;
   timeouts: readonly [number, number];
   autoMoves: readonly number[];
@@ -145,6 +148,8 @@ export function createRoom(options: {
     connected: [true, false],
     game: null,
     outcome: null,
+    forfeitCause: null,
+    endedAt: null,
     moveDeadline: null,
     timeouts: [0, 0],
     autoMoves: [],
@@ -221,7 +226,7 @@ function join(room: Room, token: string, clock?: Clock): Result {
   if (seat !== null) {
     const absent = clock === undefined ? null : dueAbsentSeat(room, clock);
     if (absent !== null) {
-      const settled = forfeit(room, absent);
+      const settled = forfeit(room, absent, 'disconnected', clock);
       const back = reconnect(settled.room, seat, clock);
       return {
         room: back.room,
@@ -291,6 +296,7 @@ function advance(
     game: state,
     status: 'ended',
     outcome,
+    endedAt: clock?.now ?? null,
     moveDeadline: null,
     disconnectDeadlines: [null, null],
     gate: null,
@@ -329,12 +335,19 @@ export function nextDeadline(room: Room): number | null {
   return pending.length === 0 ? null : Math.min(...pending);
 }
 
-const forfeit = (room: Room, seat: PlayerId): Result => {
+const forfeit = (
+  room: Room,
+  seat: PlayerId,
+  cause: ForfeitCause,
+  clock: Clock | undefined,
+): Result => {
   const outcome: Outcome = { winner: other(seat), reason: 'forfeit' };
   const ended: Room = {
     ...room,
     status: 'ended',
     outcome,
+    forfeitCause: cause,
+    endedAt: clock?.now ?? null,
     moveDeadline: null,
     disconnectDeadlines: [null, null],
     gate: null,
@@ -439,7 +452,7 @@ export function expire(room: Room, clock: Clock): Result {
   }
   const absent = dueAbsentSeat(room, clock);
   if (absent !== null) {
-    return forfeit(room, absent);
+    return forfeit(room, absent, 'disconnected', clock);
   }
   if (room.gate !== null) {
     return clock.now >= room.gate.deadline
@@ -461,21 +474,21 @@ export function expire(room: Room, clock: Clock): Result {
   }
   const timeouts = withTimeouts(room, seat, room.timeouts[seat] + 1);
   if (timeouts[seat] >= MAX_TIMEOUTS) {
-    return forfeit({ ...room, timeouts }, seat);
+    return forfeit({ ...room, timeouts }, seat, 'timeouts', clock);
   }
   const played = applyMove(room.game, seat, autoMove(room.game));
   const autoMoves = [...room.autoMoves, room.game.moves.length];
   return advance({ ...room, timeouts, autoMoves }, played, clock);
 }
 
-function leave(room: Room, seat: PlayerId): Result {
+function leave(room: Room, seat: PlayerId, clock?: Clock): Result {
   if (room.status === 'waiting') {
     return { room: closeRoom(room), outputs: [] };
   }
   if (room.status !== 'playing') {
     return { room, outputs: [] };
   }
-  return forfeit(room, seat);
+  return forfeit(room, seat, 'left', clock);
 }
 
 function disconnect(room: Room, seat: PlayerId, clock?: Clock): Result {
@@ -515,7 +528,7 @@ export function step(
     case 'move':
       return placeMove(room, seat, input, clock);
     case 'leave':
-      return leave(room, seat);
+      return leave(room, seat, clock);
     case 'ready':
       return markReady(room, seat, clock);
     case 'disconnect':

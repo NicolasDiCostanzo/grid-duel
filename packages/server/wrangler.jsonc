@@ -9,6 +9,7 @@
       { "name": "LIMITER", "class_name": "Limiter" },
     ],
   },
+  "d1_databases": [{ "binding": "GAMES", "database_name": "games" }],
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["Room"] },
     { "tag": "v2", "new_sqlite_classes": ["Limiter"] },

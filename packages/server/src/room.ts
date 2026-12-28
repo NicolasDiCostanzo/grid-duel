@@ -7,6 +7,8 @@ import {
   type ErrorCode,
 } from '@game/protocol';
 import { DurableObject } from 'cloudflare:workers';
+import { gameRecord, type StoredGame } from './game-record';
+import { storeGame } from './game-store';
 import {
   DEFAULT_MESSAGE_WINDOW_MS,
   LIMITS,
@@ -34,6 +36,7 @@ import { setting } from './settings';
 
 export type Env = LimiterEnv & {
   ROOM: DurableObjectNamespace<Room>;
+  GAMES: D1Database;
   MESSAGE_WINDOW_MS?: string;
   WAITING_TTL_MS?: string;
   FINISHED_TTL_MS?: string;
@@ -58,6 +61,7 @@ type Attachment = {
 };
 
 const STORAGE_KEY = 'room';
+const RECORD_KEY = 'record';
 const CONFLICT = 409;
 const UPGRADED = 101;
 const DEFAULT_WAITING_TTL_MS = 15 * 60 * 1000;
@@ -82,7 +86,7 @@ export class Room extends DurableObject<Env> {
     ) {
       throw new Error('The room was reached without the Worker headers');
     }
-    if (mode === 'create' && (await this.load()) !== null) {
+    if (mode === 'create' && (await this.taken())) {
       return new Response('Code taken', { status: CONFLICT });
     }
     const order = this.makeRoomForSocket();
@@ -177,16 +181,20 @@ export class Room extends DurableObject<Env> {
   }
 
   async alarm(): Promise<void> {
+    const pending = await this.ctx.storage.get<StoredGame>(RECORD_KEY);
+    if (pending !== undefined) {
+      await this.archive(pending);
+      return;
+    }
     const room = await this.load();
-    if (
-      room !== null &&
-      (room.status === 'waiting' || room.status === 'ended')
-    ) {
+    if (room !== null && room.status === 'waiting') {
       await this.wipe();
+    } else if (room !== null && room.status === 'ended') {
+      this.closeSockets();
+      await this.discard(snapshot(room));
     } else if (room !== null && room.status === 'playing') {
       const result = expire(room, this.clock());
-      await this.commit(result.room, room.status);
-      this.dispatch(result.room, result.outputs);
+      await this.publish(result.room, room.status, result.outputs);
     }
   }
 
@@ -208,7 +216,7 @@ export class Room extends DurableObject<Env> {
     if (!(await this.allowed('create', token, attachment.addressAllowed))) {
       return this.refuse(socket, attachment, 'rate-limited');
     }
-    if ((await this.load()) !== null) {
+    if (await this.taken()) {
       return this.refuse(socket, attachment, 'room-full');
     }
     const { room, outputs } = createRoom({
@@ -219,8 +227,7 @@ export class Room extends DurableObject<Env> {
       engineVersion: ENGINE_VERSION,
     });
     this.attach(socket, { ...attachment, seated: true });
-    await this.commit(room, null);
-    this.dispatch(room, outputs, socket);
+    await this.publish(room, null, outputs, socket);
   }
 
   private async join(
@@ -259,8 +266,12 @@ export class Room extends DurableObject<Env> {
     }
     this.replaceSocketsOf(token, socket);
     this.attach(socket, { ...attachment, seated: true, messages });
-    await this.commit(result.room, room.status);
-    this.dispatch(result.room, [...settled.outputs, ...result.outputs], socket);
+    await this.publish(
+      result.room,
+      room.status,
+      [...settled.outputs, ...result.outputs],
+      socket,
+    );
   }
 
   private messageWindow(previous: MessageWindow | null): MessageWindow {
@@ -337,8 +348,12 @@ export class Room extends DurableObject<Env> {
     const clock = this.clock();
     const settled = expire(room, clock);
     const result = step(settled.room, token, input, clock);
-    await this.commit(result.room, room.status);
-    this.dispatch(result.room, [...settled.outputs, ...result.outputs], socket);
+    await this.publish(
+      result.room,
+      room.status,
+      [...settled.outputs, ...result.outputs],
+      socket,
+    );
   }
 
   private async disconnected(socket: WebSocket): Promise<void> {
@@ -366,8 +381,66 @@ export class Room extends DurableObject<Env> {
       { type: 'disconnect' },
       this.clock(),
     );
-    await this.commit(result.room, room.status);
-    this.dispatch(result.room, result.outputs, socket);
+    await this.publish(result.room, room.status, result.outputs, socket);
+  }
+
+  private async publish(
+    room: RoomState,
+    previous: RoomState['status'] | null,
+    outputs: Output[],
+    sender?: WebSocket,
+  ): Promise<void> {
+    await this.commit(room, previous);
+    this.dispatch(room, outputs, sender);
+    if (room.status === 'ended' && previous !== 'ended') {
+      await this.store(gameRecord(snapshot(room)));
+    }
+  }
+
+  private async store(record: StoredGame): Promise<boolean> {
+    try {
+      await storeGame(this.env.GAMES, record);
+      return true;
+    } catch (error) {
+      console.error('The game record could not be stored', error);
+      return false;
+    }
+  }
+
+  // Tokens go at once: only the record, which names nobody, outlives the room.
+  private async discard(room: StoredRoom): Promise<void> {
+    // A room stored before the end day was kept has no record to write.
+    if (!room.endedAt) {
+      await this.ctx.storage.deleteAll();
+      return;
+    }
+    const record = gameRecord(room);
+    // No await between the two writes, so both are applied or neither is.
+    await Promise.all([
+      this.ctx.storage.put(RECORD_KEY, record),
+      this.ctx.storage.delete(STORAGE_KEY),
+    ]);
+    await this.archive(record);
+  }
+
+  private async archive(record: StoredGame): Promise<void> {
+    if (await this.store(record)) {
+      await this.ctx.storage.deleteAll();
+    } else {
+      await this.ctx.storage.setAlarm(Date.now() + this.finishedTtl());
+    }
+  }
+
+  private finishedTtl(): number {
+    return setting(this.env.FINISHED_TTL_MS, DEFAULT_FINISHED_TTL_MS);
+  }
+
+  // A pending record holds the code: its retry needs this room's alarm.
+  private async taken(): Promise<boolean> {
+    return (
+      (await this.load()) !== null ||
+      (await this.ctx.storage.get(RECORD_KEY)) !== undefined
+    );
   }
 
   private async commit(
@@ -387,16 +460,18 @@ export class Room extends DurableObject<Env> {
         Date.now() + setting(this.env.WAITING_TTL_MS, DEFAULT_WAITING_TTL_MS),
       );
     } else if (previous !== 'ended' && room.status === 'ended') {
-      await this.ctx.storage.setAlarm(
-        Date.now() + setting(this.env.FINISHED_TTL_MS, DEFAULT_FINISHED_TTL_MS),
-      );
+      await this.ctx.storage.setAlarm(Date.now() + this.finishedTtl());
+    }
+  }
+
+  private closeSockets(): void {
+    for (const socket of this.ctx.getWebSockets()) {
+      socket.close(1000, 'Room closed');
     }
   }
 
   private async wipe(): Promise<void> {
-    for (const socket of this.ctx.getWebSockets()) {
-      socket.close(1000, 'Room closed');
-    }
+    this.closeSockets();
     await this.ctx.storage.deleteAll();
   }
 
@@ -411,7 +486,11 @@ export class Room extends DurableObject<Env> {
     }
     const room = restoreRoom(stored, ENGINE_VERSION);
     if (room.status === 'closed') {
-      await this.ctx.storage.deleteAll();
+      if (stored.status === 'ended') {
+        await this.discard(stored);
+      } else {
+        await this.ctx.storage.deleteAll();
+      }
       return null;
     }
     const online = (seat: 0 | 1) => {

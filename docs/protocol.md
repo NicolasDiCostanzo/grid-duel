@@ -90,7 +90,7 @@ The server counts each identifier and each address (IP) in a counter that is del
 
 - A room waiting for a second player expires after 15 minutes: later `join` gets `unknown-room`.
 - A room in play lasts until the match ends, including by a forfeit from timeouts or disconnection.
-- A finished room is deleted 10 minutes after the match ends, which lets a player who reconnects see the result. The game record is kept only in the room's stored state, so it is deleted with the room; keeping records beyond the room is epic 2.7.
+- A finished room is deleted 10 minutes after the match ends, which lets a player who reconnects see the result. When the match ends the server also stores an anonymous game record (seed, board size, moves, engine version, result, forfeit cause, automatic moves and end day; no token and no room code), kept without a time limit. A failed write is tried again when the room is deleted, then every 10 minutes until it succeeds. The room and its tokens are deleted on time whatever the result: only the record waits. Replaying a record confirms the winner of a match played to the end; for a forfeit it confirms the moves only, not who forfeited or why.
 
 ## Later
 

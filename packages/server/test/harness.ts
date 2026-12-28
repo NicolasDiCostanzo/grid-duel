@@ -1,11 +1,13 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import { glob, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { Readable } from 'node:stream';
 import { parseServerMessage, type ServerMessage } from '@game/protocol';
 import { build } from 'esbuild';
 import { Miniflare } from 'miniflare';
 
 const ENTRY = join(import.meta.dirname, '../src/worker.ts');
+const MIGRATIONS = join(import.meta.dirname, '../migrations');
 const WAIT_MS = 2000;
 const POLL_MS = 10;
 const QUIET_WAIT_MS = 200;
@@ -28,6 +30,11 @@ export type Server = {
   connect: (path: string, address?: string) => Promise<Client>;
   request: (path: string) => Promise<number>;
   limiterCounter: (name: string) => Promise<unknown>;
+  logged: (text: string) => Promise<void>;
+  ageEngineVersion: (code: string) => Promise<void>;
+  migrate: () => Promise<void>;
+  games: () => Promise<unknown[]>;
+  claim: (code: string) => Promise<number>;
   close: () => Promise<void>;
 };
 
@@ -69,7 +76,16 @@ export async function startServer(
     external: ['cloudflare:workers'],
     logLevel: 'silent',
   });
+  let output = '';
   const miniflare = new Miniflare({
+    handleRuntimeStdio: (stdout: Readable, stderr: Readable) => {
+      for (const stream of [stdout, stderr]) {
+        stream.on('data', (chunk: Buffer) => {
+          output += chunk;
+          process.stderr.write(chunk);
+        });
+      }
+    },
     modules: true,
     modulesRoot: dir,
     scriptPath: bundle,
@@ -80,6 +96,7 @@ export async function startServer(
       ROOM: { className: 'Room', useSQLite: true },
       LIMITER: { className: 'Limiter', useSQLite: true },
     },
+    d1Databases: { GAMES: 'games' },
   });
   await miniflare.ready;
 
@@ -135,6 +152,47 @@ export async function startServer(
       return (
         limiter as unknown as { stored: () => Promise<unknown> }
       ).stored();
+    },
+    async logged(text) {
+      await until(() => output.includes(text));
+    },
+    async ageEngineVersion(code) {
+      const rooms = await miniflare.getDurableObjectNamespace('ROOM');
+      const room = rooms.get(rooms.idFromName(code));
+      await (
+        room as unknown as { ageEngineVersion: () => Promise<void> }
+      ).ageEngineVersion();
+    },
+    async migrate() {
+      const db = await miniflare.getD1Database('GAMES');
+      const files: string[] = [];
+      for await (const file of glob('*.sql', { cwd: MIGRATIONS })) {
+        files.push(file);
+      }
+      for (const file of files.sort()) {
+        const sql = await readFile(join(MIGRATIONS, file), 'utf8');
+        for (const statement of sql.split(';').filter((part) => part.trim())) {
+          await db.prepare(statement).run();
+        }
+      }
+    },
+    async games() {
+      const db = await miniflare.getD1Database('GAMES');
+      return (await db.prepare('SELECT * FROM games').all()).results;
+    },
+    async claim(code) {
+      const rooms = await miniflare.getDurableObjectNamespace('ROOM');
+      const response = await rooms
+        .get(rooms.idFromName(code))
+        .fetch('http://room/', {
+          headers: {
+            ...upgrade.headers,
+            'x-room-code': code,
+            'x-room-mode': 'create',
+            'x-address-allowed': 'true',
+          },
+        });
+      return response.status;
     },
     async close() {
       await miniflare.dispose();

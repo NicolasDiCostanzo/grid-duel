@@ -1,6 +1,6 @@
 # Roadmap step 3: duel-phase feel and onboarding (4 epics)
 
-How to use: copy one epic section (from its `##` heading to the next `---`) into a new Claude session. Do the epics in order. Roadmap definition of done: `docs/reference/PLAN.md` section 11, step 3. Requires step 2 to be complete.
+How to use: copy one epic section (from its `##` heading to the next `---`) into a new Claude session. Do the epics in order. Roadmap definition of done: `docs/reference/PLAN.md` section 11, step 3. Requires epics 2.1 to 2.7 to be complete (2.8 comes later, PLAN section 11).
 
 ---
 

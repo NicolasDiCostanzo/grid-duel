@@ -117,11 +117,13 @@ In the localisation step:
 - [ ] `CREDITS.md` complete.
 - [ ] Copyright holder and contributor agreement decided (§2), before `CONTRIBUTING.md` is published and before the first outside contribution.
 - [ ] `LICENSE` (AGPL-3.0), `README.md` and `CONTRIBUTING.md` present; repository description and topics set on GitHub.
-- [ ] Soft launch to friends (after step 2), fix, then public posts (after step 5).
+- [ ] Soft launch to friends (after epic 4.4), fix, then public posts (after step 5).
 
 ## 11. Roadmap
 
 Each step has a definition of done. Finish and verify a step before starting the next, unless the user asks otherwise.
+
+Order change: epic 2.8 (legal pages and soft launch) is done after epic 4.4 and before epic 4.5, so that friends never see placeholder visuals. Step 3 starts without it.
 
 **Step 1: engine, bot, solo prototype**
 Done when: the engine implements every rule, piece and effect from the wiki (with the deliberate differences listed in §3), with tests for each effect and their interactions, and a simulation balance report; the three bot levels exist and the simulation tool shows hard > medium > easy; a person can play a full solo match on both board sizes with placeholder visuals, labels that explain each effect, basic placement feel and sound, mute toggle, all text in translation files with English as the only language; the rename-and-reskin acceptance test from §2 passes; deployed and reachable online.
