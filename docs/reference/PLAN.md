@@ -67,7 +67,7 @@ The bot only receives what a human opponent would see; it never reads the player
 
 - Placement: card lift on hover, ghost on target, squash-and-stretch pop (~150 ms), dust ring, low thud with ±5% pitch variation. Opponent's piece slides in from their side after a short delay.
 - Duel phase: anticipation beat (300 to 500 ms) before the first duel; per cell, focus on the pair, hit-stop 60 to 100 ms, winner scales and glows, loser cracks and falls, point flies to the counter which ticks. Screen shake scaled to stakes (none on tie, light on an ordinary win, strong on a high-value duel), with a capped amplitude. Slow motion on the deciding duel. Loss animations as satisfying as wins.
-- Blessings: one sound per family, glow and a one-word label so players learn effects.
+- Blessings: one sound per family, a glow in the family's colour, and a one-word label on the piece's card so players learn effects.
 - Audio: sound starts on the first user interaction (browsers require it); mute toggle visible immediately; two music layers (placement, duel) with ducking; separate music and SFX volumes. `navigator.vibrate` short pulses on supported devices.
 
 ## 7. SEO and content
@@ -124,6 +124,8 @@ In the localisation step:
 Each step has a definition of done. Finish and verify a step before starting the next, unless the user asks otherwise.
 
 Order change: epic 2.8 (legal pages and soft launch) is done after epic 4.4 and before epic 4.5, so that friends never see placeholder visuals. Step 3 starts without it.
+
+Order change: the image slots (parts of epics 4.1 and 4.2) are built before epics 1.11 to 1.13 and step 3, so that commissioned art can replace placeholders later. Design: `docs/spec-image-slots.md`. The art direction of epic 4.1 is still to do, without waiting for step 3, so that the artist can be briefed early; the spec drops its plain Shepherd illustration.
 
 **Step 1: engine, bot, solo prototype**
 Done when: the engine implements every rule, piece and effect from the wiki (with the deliberate differences listed in §3), with tests for each effect and their interactions, and a simulation balance report; the three bot levels exist and the simulation tool shows hard > medium > easy; a person can play a full solo match on both board sizes with placeholder visuals, labels that explain each effect, basic placement feel and sound, mute toggle, all text in translation files with English as the only language; the rename-and-reskin acceptance test from §2 passes; deployed and reachable online.

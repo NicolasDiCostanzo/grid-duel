@@ -355,13 +355,14 @@ Effect labels, animations and sound (1.11), reskin test (1.12), deployment (1.13
 Project: grid-duel, a free two-player web board game inspired by Flockade. Roadmap step 1, epic 1.11 of 13.
 Read first: CLAUDE.md, docs/reference/PLAN.md (sections 2, 6, 8), RULES.md.
 Skills to use: vue-best-practices, frontend-design, accessibility.
-Depends on: 1.10 (client). Present a plan for this epic and wait for validation before coding.
+Depends on: 1.10 (client) and steps 2 to 5 of docs/spec-image-slots.md (piece art, icons, piece card, effect slots). Present a plan for this epic and wait for validation before coding.
+Read also: docs/spec-image-slots.md. Board squares show art and icons only, and tapping a square opens the piece's card. The dust ring uses its `effects/dust.png` slot. The asset manifest planned there covers images only, so sounds need adding to it.
 
 ### Goal
 Make each effect understandable and give placement a basic game feel and sound.
 
 ### Behaviours (target for tests)
-- Each blessing shows a one-word label and a short explanation, both from the translation file, visible on the piece and in an info view.
+- Each blessing shows a one-word label and a short explanation, both from the translation file, visible on the piece's card (in the hand, and opened from a board square). Board squares show the blessing icon only.
 - Placement feel: lift on hover, ghost on the target cell, squash-and-stretch pop of about 150 ms, dust ring, the opponent's piece slides in from their side after a short delay. All motion respects the reduced-motion setting.
 - A low thud on placement with plus or minus 5 percent pitch variation. Audio starts only after the first user interaction, with a mute toggle visible from the first screen, and the mute state remembered in local storage (reads and writes wrapped in try/catch).
 - Sound assets are CC0 or permissive and listed with source and licence in CREDITS.md. They are referenced through the asset manifest.
@@ -380,14 +381,15 @@ Duel animations (hit-stop, shake, slow motion: roadmap step 3), music layers (st
 Project: grid-duel, a free two-player web board game inspired by Flockade. Roadmap step 1, epic 1.12 of 13.
 Read first: CLAUDE.md, docs/reference/PLAN.md (sections 2, 8, 9), RULES.md.
 Skills to use: accessibility, responsive-design.
-Depends on: 1.11 (client feel). Present a plan for this epic and wait for validation before coding.
+Depends on: 1.11 (client feel) and steps 5 and 9 of docs/spec-image-slots.md (all image slots, names file). Present a plan for this epic and wait for validation before coding.
+Read also: docs/spec-image-slots.md. It moves the names into one file per language and checks the image files. The acceptance test and the check for names or asset paths in code are still this epic's work.
 
 ### Goal
 Prove that names and assets are replaceable without code changes (PLAN section 2), and that the first client is accessible.
 
 ### Behaviours (target for tests and checks)
 - Acceptance test: rename the product and every piece through the translation file and swap all placeholder assets for a dummy second set, in under an hour and with no code change. Time it and write the procedure in README.md. If it takes longer or needs a code change, fix the structure first.
-- An automated check fails the build if a displayed name or an asset path appears in code outside the translation files and the asset manifest.
+- An automated check fails the build if a displayed name or an asset path appears in code outside the translation files and the asset manifest (`slots.ts` included); the favicon link in `client/index.html` is the one exception.
 - Keyboard play: every action reachable with the keyboard, visible focus, logical order.
 - Screen-reader labels on cells, pieces, offers and score. Meaning is never carried by colour or sound alone.
 - Contrast and layout checks at 360 px width and on desktop, plus a pseudo-locale with 40 percent longer strings that does not break layouts.

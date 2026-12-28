@@ -10,6 +10,7 @@ Project: grid-duel, a free two-player web board game inspired by Flockade. Roadm
 Read first: CLAUDE.md, docs/reference/PLAN.md (sections 2, 6, 8), RULES.md.
 Skills to use: vue-best-practices, frontend-design, accessibility, performance.
 Depends on: roadmap step 2. Present a plan for this epic and wait for validation before coding.
+Read also: docs/spec-image-slots.md. The crack, glow and point overlays are its `effects/` slots, and code moves them.
 
 ### Goal
 The duel phase is readable and satisfying, driven by the engine's event list.
@@ -38,19 +39,20 @@ Project: grid-duel, a free two-player web board game inspired by Flockade. Roadm
 Read first: CLAUDE.md, docs/reference/PLAN.md (sections 2, 6), RULES.md.
 Skills to use: accessibility.
 Depends on: 3.1. Present a plan for this epic and wait for validation before coding.
+Read also: docs/spec-image-slots.md. There is one glow image, `effects/glow.png`, tinted per family. Board squares show the blessing icon only; the one-word label is on the piece's card.
 
 ### Goal
-One sound and one glow per blessing family, so players learn effects.
+One sound and one glow colour per blessing family, so players learn effects.
 
 ### Behaviours (target for tests and checks)
-- Families are defined in the plan from the catalog (proposal: movers, transform, nullify, scoring modifiers, tie-breaker, scout, round-win), each with one sound, one glow and the existing one-word label.
+- Families are defined in the plan from the catalog (proposal: movers, transform, nullify, scoring modifiers, tie-breaker, scout, round-win), each with one sound, one glow colour (a design token) and the existing one-word label on the piece's card.
 - The sound and glow play when the effect triggers, from the engine event, in both solo and multiplayer.
 - Sound assets are CC0 or permissive, referenced through the asset manifest and listed in CREDITS.md with source and licence. Ask before using any asset whose licence is unclear.
-- Meaning is never carried by sound alone: each effect also has a visual cue and a text label (screen-reader announcement included).
+- Meaning is never carried by sound alone: each effect also has a visual cue (glow and blessing icon) and a text label (on the piece's card and in the screen-reader announcement).
 - The mute and volume settings from step 1 apply.
 
 ### Done when
-Tests check that each family maps to a sound and glow in the manifest and that every effect event triggers its family; CREDITS.md is complete. `npm test` passes.
+Tests check that each family maps to a sound in the manifest and a glow colour token and that every effect event triggers its family; CREDITS.md is complete. `npm test` passes.
 
 ### Out of scope
 Music layers and full SFX set (step 4).
