@@ -1,6 +1,6 @@
 # Roadmap step 4: art direction and polish (5 epics)
 
-How to use: copy one epic section (from its `##` heading to the next `---`) into a new Claude session. Do the epics in order, except that 4.5 comes after epic 2.8. Roadmap definition of done: `docs/reference/PLAN.md` section 11, step 4. Requires step 3 to be complete.
+How to use: copy one epic section (from its `##` heading to the next `---`) into a new Claude session. Do the epics in order, except that 4.5 comes after epic 2.8. Roadmap definition of done: `docs/reference/PLAN.md` section 11, step 4. Requires step 3 to be complete, except epic 4.1.
 
 ---
 
@@ -9,7 +9,8 @@ How to use: copy one epic section (from its `##` heading to the next `---`) into
 Project: grid-duel, a free two-player web board game inspired by Flockade. Roadmap step 4 (art direction and polish), epic 4.1 of 5.
 Read first: CLAUDE.md, docs/reference/PLAN.md (sections 2, 13), RULES.md.
 Skills to use: frontend-design.
-Depends on: roadmap step 3. This epic is mostly the user's decision. Present a plan and wait for validation before producing anything.
+Depends on: step 4 of docs/spec-image-slots.md (piece card); it does not wait for roadmap step 3. This epic is mostly the user's decision. Present a plan and wait for validation before producing anything.
+Read also: docs/spec-image-slots.md, which already settles that a commissioned artist makes the art, that there are no character names or lore for now, that there is no plain Shepherd illustration, and which files and sizes are delivered. The brief tells the artist what to draw in those files.
 
 ### Goal
 A written art direction and illustration brief the user has approved.
@@ -17,8 +18,8 @@ A written art direction and illustration brief the user has approved.
 ### Behaviours (deliverable)
 - 2 or 3 visual directions with mood, palette, typography and shape language, each shown as a small mock-up of the match screen using design tokens (so the choice stays a token change).
 - The brief states the constraints from PLAN section 2: pieces distinguishable by shape and not only colour, readable in small cells on mobile, every asset licensed for redistribution (CC0, permissive or commissioned; no "personal use only"), nothing taken from the original game's art.
-- The inventory of assets to produce, counted from the catalog: 36 pieces, the plain nullified Shepherd, board and cell states, effect glows, icons, background, logo. Whether pieces get character names and lore (PLAN section 13) is flagged for the user's decision.
-- Who produces the art (the user, a commissioned artist, or generated assets with a licence the user can redistribute) is the user's decision; ask, and note the licence consequences.
+- The inventory of assets to produce is the slot contract of docs/spec-image-slots.md: pieces, icons, board, background, brand, markers, result art and effect overlays. Cell states stay in CSS and take their colours from the design tokens.
+- Note the licence consequences of commissioning the art: the artist's licence must allow redistribution in a public repository.
 - Names are decided later (PLAN section 13: after the trademark search and this art direction): this epic does not choose names.
 
 ### Done when
@@ -35,6 +36,7 @@ Project: grid-duel, a free two-player web board game inspired by Flockade. Roadm
 Read first: CLAUDE.md, docs/reference/PLAN.md (sections 2, 8, 9), RULES.md, the approved art brief from 4.1.
 Skills to use: frontend-design, responsive-design, accessibility, performance.
 Depends on: 4.1 and the delivered assets. Present a plan for this epic and wait for validation before coding.
+Read also: docs/spec-image-slots.md. Art is dropped in by overwriting its slot files. Colours, fonts, the acceptance test, the audit and CREDITS.md are still this epic's work.
 
 ### Goal
 The approved look replaces the placeholders without any change to game logic.
